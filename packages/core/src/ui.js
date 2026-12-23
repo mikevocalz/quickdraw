@@ -95,6 +95,31 @@ const DOCK_NAMES = ['select', 'hand', 'draw', 'highlight', 'eraser', 'laser', 'l
 // what gives way first as the frame narrows (select and draw never yield)
 const DROP_ORDER = ['hand', 'laser', 'line', 'note', 'image', 'highlight', 'text', 'arrow', 'eraser', 'geo']
 
+// the keyboard map, as the help overlay lists it
+export const SHORTCUTS = [
+  { label: 'Tools', rows: [
+    ['Select', 'V / 1'], ['Hand (hold Space)', 'H'], ['Draw', 'D / P / B'],
+    ['Highlight', 'I'], ['Eraser', 'E'], ['Laser', 'K'],
+    ['Arrow', 'A'], ['Line', 'L'], ['Shape', 'G'],
+    ['Rectangle', 'R'], ['Ellipse', 'O'], ['Text', 'T'], ['Sticky note', 'N'],
+  ]},
+  { label: 'Edit', rows: [
+    ['Undo', '⌘Z'], ['Redo', '⇧⌘Z'], ['Select all', '⌘A'],
+    ['Copy', '⌘C'], ['Cut', '⌘X'], ['Paste', '⌘V'], ['Duplicate', '⌘D'],
+  ]},
+  { label: 'Arrange', rows: [
+    ['Bring to front', ']'], ['Send to back', '['], ['Nudge', 'Arrows (Shift = 8px)'],
+  ]},
+  { label: 'View', rows: [
+    ['Zoom to fit', '⇧1'], ['Reset zoom', '⇧0'], ['Zoom in / out', '⌘+ / ⌘−'],
+  ]},
+  { label: 'Board', rows: [
+    ['Delete selection', '⌫'], ['Clear board', '⇧⌘⌫'],
+    ['Edit / finish text', 'Enter'], ['Cancel / deselect', 'Esc'],
+  ]},
+  { label: 'Help', rows: [['Keyboard shortcuts', '?']] },
+]
+
 export function buildUI(editor, { hidden = false, onSave, themeToggle = true, gridControl = true } = {}) {
   const root = editor.container
   // menu switches the host can drop — an app that owns its own theme chrome
@@ -451,29 +476,6 @@ export function buildUI(editor, { hidden = false, onSave, themeToggle = true, gr
     setTimeout(() => URL.revokeObjectURL(a.href), 5000)
   }
   // ---- keyboard help overlay (press ?) -----------------------------------
-  const SHORTCUTS = [
-    { label: 'Tools', rows: [
-      ['Select', 'V / 1'], ['Hand (hold Space)', 'H'], ['Draw', 'D / P / B'],
-      ['Highlight', 'I'], ['Eraser', 'E'], ['Laser', 'K'],
-      ['Arrow', 'A'], ['Line', 'L'], ['Shape', 'G'],
-      ['Rectangle', 'R'], ['Ellipse', 'O'], ['Text', 'T'], ['Sticky note', 'N'],
-    ]},
-    { label: 'Edit', rows: [
-      ['Undo', '⌘Z'], ['Redo', '⇧⌘Z'], ['Select all', '⌘A'],
-      ['Copy', '⌘C'], ['Cut', '⌘X'], ['Paste', '⌘V'], ['Duplicate', '⌘D'],
-    ]},
-    { label: 'Arrange', rows: [
-      ['Bring to front', ']'], ['Send to back', '['], ['Nudge', 'Arrows (Shift = 8px)'],
-    ]},
-    { label: 'View', rows: [
-      ['Zoom to fit', '⇧1'], ['Reset zoom', '⇧0'], ['Zoom in / out', '⌘+ / ⌘−'],
-    ]},
-    { label: 'Board', rows: [
-      ['Delete selection', '⌫'], ['Clear board', '⇧⌘⌫'],
-      ['Edit / finish text', 'Enter'], ['Cancel / deselect', 'Esc'],
-    ]},
-    { label: 'Help', rows: [['Keyboard shortcuts', '?']] },
-  ]
   const buildHelp = () => {
     const backdrop = el('div', 'qd-help-backdrop')
     const panel = el('div', 'qd-help-panel')

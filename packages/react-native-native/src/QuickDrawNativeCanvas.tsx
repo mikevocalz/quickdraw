@@ -1,71 +1,104 @@
-import React, { useEffect, useMemo, useRef } from 'react';
-import { PixelRatio, View, type StyleProp, type ViewStyle } from 'react-native';
-import { Canvas, DashPathEffect, Fill, Path, Skia, type SkPath } from '@shopify/react-native-skia';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import React, { useEffect, useMemo, useRef, type ComponentRef } from 'react';
+import {
+  Keyboard, Linking, PixelRatio, Platform, Pressable, StyleSheet, Text, TextInput, View,
+  type StyleProp, type ViewStyle,
+} from 'react-native';
+import { Canvas, Picture } from '@shopify/react-native-skia';
+import { Gesture, GestureDetector, PointerType, type GestureTouchEvent } from 'react-native-gesture-handler';
 import { useSharedValue } from 'react-native-reanimated';
 import { useStore } from 'zustand';
-import { createStore, type StoreApi } from 'zustand/vanilla';
-import { HIGHLIGHT_ALPHA, HIGHLIGHT_SCALE, SIZES, themeOf } from '@quickdrawjs/core';
-import { backdropLayers, inkColor, strokeMark, strokeMarks, type StrokeMark } from './scene';
-import { strokeRecord, type QuickDrawNativeStore, type QuickDrawPointerType, type QuickDrawShapeRecord } from './store';
+import type { NativePointer } from './NativeEditor';
+import { EMPTY_PICTURE, fontFamilyOf } from './skia';
+import type { QuickDrawNativeStore, QuickDrawPointerType, QuickDrawShapeRecord } from './store';
 
 export interface QuickDrawNativeCanvasProps {
   store: QuickDrawNativeStore;
   style?: StyleProp<ViewStyle>;
   enabled?: boolean;
+  /** View only. Sets the board's `readonly`, so controls can follow it. */
   readonly?: boolean;
   /** Pointer to assume when the platform does not report one. A detected stylus always wins. */
   pointerType?: QuickDrawPointerType;
   /** Draw the paper and its backdrop. Set false to lay ink over your own view. @default true */
   background?: boolean;
+  /** Fit the drawing when the board first appears and whenever it is resized. @default false */
+  autoFit?: boolean;
+  /** The "Quickdraw" mark in the corner. Free to turn off. @default true */
+  watermark?: boolean;
+  /** Distance of the mark from the bottom and right edges, to clear your controls. */
+  watermarkInset?: { bottom?: number; right?: number };
   onStrokeCommitted?: (stroke: QuickDrawShapeRecord) => void;
 }
 
-const toPath = (d: string): SkPath => Skia.Path.MakeFromSVGString(d) ?? Skia.Path.Make();
+const kindOf = (type: PointerType, assumed: QuickDrawPointerType): NativePointer['kind'] =>
+  type === PointerType.STYLUS ? 'pen'
+    : type === PointerType.MOUSE ? 'mouse'
+      : assumed === 'stylus' ? 'pen' : 'touch';
 
-function Mark({ mark }: { mark: StrokeMark }) {
-  const path = useMemo(() => toPath(mark.d), [mark.d]);
-  const { rotation } = mark;
+/** The text being edited, typed into a native field set like the board's text. */
+function TextField({ store }: { store: QuickDrawNativeStore }) {
+  const field = useStore(store, (state) => state.textField);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const { editor } = store.getState();
+
+  useEffect(() => {
+    if (!field) return;
+    // Slide the board up when the keyboard would cover the text.
+    const shown = Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => {
+      input.current?.measureInWindow((_x, y, _width, height) => {
+        const hidden = y + height + 16 - endCoordinates.screenY;
+        if (hidden > 0) editor.pan(0, -hidden);
+      });
+    });
+    return () => shown.remove();
+  }, [editor, field?.key]);
+
+  if (!field) return null;
   return (
-    <Path
-      path={path}
-      color={mark.color}
-      opacity={mark.opacity}
-      blendMode={mark.blendMode}
-      style={mark.width === null ? 'fill' : 'stroke'}
-      strokeWidth={mark.width ?? 0}
-      strokeCap="round"
-      strokeJoin="round"
-      transform={[
-        { translateX: mark.x + (rotation?.cx ?? 0) },
-        { translateY: mark.y + (rotation?.cy ?? 0) },
-        { rotate: rotation?.angle ?? 0 },
-        { translateX: -(rotation?.cx ?? 0) },
-        { translateY: -(rotation?.cy ?? 0) },
-      ]}
-    >
-      {mark.dash ? <DashPathEffect intervals={mark.dash} /> : null}
-    </Path>
+    <TextInput
+      key={field.key}
+      ref={input}
+      accessibilityLabel="Shape text"
+      autoFocus
+      multiline
+      scrollEnabled={false}
+      spellCheck={false}
+      defaultValue={field.initialValue}
+      selectTextOnFocus={field.selectAll}
+      onChangeText={(value) => editor.inputText(value)}
+      onBlur={() => editor.finishText()}
+      onKeyPress={({ nativeEvent }) => { if (nativeEvent.key === 'Escape') editor.finishText(); }}
+      style={[styles.field, {
+        left: field.x,
+        top: field.y,
+        // A caret needs room past the last glyph, or the line wraps under it.
+        width: field.w + (field.align === 'center' ? 0 : field.fontSize),
+        minHeight: field.h,
+        paddingTop: field.paddingTop,
+        fontFamily: fontFamilyOf(field.fontId),
+        fontSize: field.fontSize,
+        lineHeight: field.lineHeight,
+        textAlign: field.align,
+        color: field.color,
+        opacity: field.opacity,
+      }]}
+    />
   );
 }
 
-function Backdrop({ store, viewport }: { store: QuickDrawNativeStore; viewport: StoreApi<{ width: number; height: number }> }) {
+function Watermark({ store, bottom = 12, right = 14 }: { store: QuickDrawNativeStore; bottom?: number; right?: number }) {
   const theme = useStore(store, (state) => state.theme);
-  const grid = useStore(store, (state) => state.grid);
-  const { width, height } = useStore(viewport);
-  const layers = useMemo(
-    () => backdropLayers(grid, width, height, theme, PixelRatio.get())
-      .map((layer) => ({ ...layer, path: toPath(layer.d) })),
-    [grid, height, theme, width],
-  );
   return (
-    <>
-      <Fill color={themeOf(theme).background} />
-      {layers.map((layer, index) => (
-        <Path key={index} path={layer.path} color={layer.color} style="stroke" strokeWidth={layer.width}
-          strokeCap={grid === 'dots' ? 'round' : 'butt'} />
-      ))}
-    </>
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel="Made with Quickdraw"
+      hitSlop={12}
+      onPress={() => { void Linking.openURL('https://tryquickdraw.com'); }}
+      style={[styles.mark, { bottom, right }]}
+    >
+      <View style={styles.markDot} />
+      <Text style={[styles.markText, { color: theme === 'dark' ? '#b0a999' : '#6a6457' }]}>Quickdraw</Text>
+    </Pressable>
   );
 }
 
@@ -73,99 +106,116 @@ export function QuickDrawNativeCanvas({
   store,
   style,
   enabled = true,
-  readonly = false,
+  readonly,
   pointerType = 'touch',
   background = true,
+  autoFit = false,
+  watermark = true,
+  watermarkInset,
   onStrokeCommitted,
 }: QuickDrawNativeCanvasProps) {
-  const revision = useStore(store, (state) => state.revision);
-  const theme = useStore(store, (state) => state.theme);
-  const color = useStore(store, (state) => state.color);
-  const size = useStore(store, (state) => state.size);
+  const { editor } = store.getState();
 
-  const viewportRef = useRef<StoreApi<{ width: number; height: number }> | null>(null);
-  viewportRef.current ??= createStore(() => ({ width: 0, height: 0 }));
-  const viewport = viewportRef.current;
-
-  const marks = useMemo(
-    () => strokeMarks(store.getState().document.shapes(), theme),
-    [revision, store, theme],
-  );
-  const firstInk = marks.findIndex((mark) => !mark.highlight);
-  const highlights = firstInk < 0 ? marks : marks.slice(0, firstInk);
-  const inks = firstInk < 0 ? [] : marks.slice(firstInk);
-
-  // The live stroke bypasses React: samples go straight to a Skia path. It
-  // follows the store, not this gesture, so spatial styluses preview here too.
-  const liveInk = useSharedValue(Skia.Path.Make());
-  const liveHighlight = useSharedValue(Skia.Path.Make());
-  const liveOffset = useSharedValue([{ translateX: 0 }, { translateY: 0 }]);
+  // Frames go straight to Skia; React renders only when a prop changes.
+  const scene = useSharedValue(EMPTY_PICTURE);
+  const overlay = useSharedValue(EMPTY_PICTURE);
   useEffect(() => {
-    const clear = () => {
-      liveInk.value = Skia.Path.Make();
-      liveHighlight.value = Skia.Path.Make();
-    };
-    const stop = store.subscribe((state, previous) => {
-      if (state.activeStroke === previous.activeStroke) return;
-      if (!state.activeStroke) {
-        // A committed stroke stays up until the document render replaces it.
-        if (!previous.activeStroke || !state.document.has(previous.activeStroke.id)) clear();
-        return;
-      }
-      const mark = strokeMark(strokeRecord(state.activeStroke), state.theme);
-      liveOffset.value = [{ translateX: mark.x }, { translateY: mark.y }];
-      (mark.highlight ? liveHighlight : liveInk).value = toPath(mark.d);
+    const stop = editor.on('frame', (nextScene, nextOverlay) => {
+      scene.value = nextScene;
+      overlay.value = nextOverlay;
     });
-    return () => { stop(); clear(); };
-  }, [liveHighlight, liveInk, liveOffset, store]);
+    editor.requestRender();
+    return stop;
+  }, [editor, overlay, scene]);
   useEffect(() => {
-    if (store.getState().activeStroke) return;
-    liveInk.value = Skia.Path.Make();
-    liveHighlight.value = Skia.Path.Make();
-  }, [liveHighlight, liveInk, marks, store]);
+    editor.paper = background;
+    editor.requestRender();
+  }, [background, editor]);
+  useEffect(() => {
+    if (readonly !== undefined) store.getState().setReadonly(readonly);
+  }, [readonly, store]);
 
-  const gesture = useMemo(
-    () => Gesture.Pan()
-      .enabled(enabled && !readonly)
+  const gesture = useMemo(() => {
+    const kinds = new Map<number, NativePointer['kind']>();
+    // Touches carry no pressure, so a pan running alongside supplies it.
+    let pressure: number | undefined;
+    const forEachTouch = (event: GestureTouchEvent, visit: (pointer: NativePointer) => void) => {
+      for (const { id, x, y } of event.changedTouches) {
+        const kind = kinds.get(id) ?? kindOf(event.pointerType, pointerType);
+        kinds.set(id, kind);
+        visit({ id, x, y, kind, pressure: kind === 'pen' ? pressure : undefined });
+      }
+    };
+    const lift = (cancelled: boolean) => (event: GestureTouchEvent) => forEachTouch(event, (pointer) => {
+      kinds.delete(pointer.id);
+      if (pointer.kind === 'pen') pressure = undefined;
+      const stroke = editor.pointerUp(pointer, cancelled);
+      if (stroke) onStrokeCommitted?.(stroke);
+    });
+
+    const touches = Gesture.Manual()
+      .enabled(enabled)
+      .runOnJS(true)
+      .shouldCancelWhenOutside(false)
+      .onTouchesDown((event, manager) => {
+        manager.activate();
+        forEachTouch(event, (pointer) => editor.pointerDown(pointer));
+      })
+      .onTouchesMove((event) => forEachTouch(event, (pointer) => editor.pointerMove(pointer)))
+      .onTouchesUp((event, manager) => {
+        lift(false)(event);
+        if (event.numberOfTouches === 0) manager.end();
+      })
+      .onTouchesCancelled(lift(true));
+    const stylus = Gesture.Pan()
+      .enabled(enabled)
       .runOnJS(true)
       .minDistance(0)
-      .maxPointers(1)
-      .onBegin((event) => {
-        store.getState().beginStroke(
-          { x: event.x, y: event.y, pressure: event.stylusData?.pressure ?? 0.5 },
-          event.stylusData ? 'stylus' : pointerType,
-        );
+      .onBegin(({ stylusData }) => {
+        if (!stylusData) return;
+        pressure = stylusData.pressure;
+        editor.seedPressure(pressure);
       })
-      .onUpdate((event) => {
-        store.getState().appendPoint({ x: event.x, y: event.y, pressure: event.stylusData?.pressure ?? 0.5 });
-      })
-      .onEnd(() => {
-        const stroke = store.getState().finishStroke();
-        if (stroke) onStrokeCommitted?.(stroke);
-      })
-      .onFinalize((_event, success) => {
-        if (!success) store.getState().cancelStroke();
-      }),
-    [enabled, onStrokeCommitted, pointerType, readonly, store],
-  );
+      .onUpdate(({ stylusData }) => { if (stylusData) pressure = stylusData.pressure; });
+    return Gesture.Simultaneous(stylus, touches);
+  }, [editor, enabled, onStrokeCommitted, pointerType]);
 
-  const liveColor = inkColor(color, theme);
   return (
-    <GestureDetector gesture={gesture}>
-      <View
-        style={[{ flex: 1 }, style]}
-        onLayout={({ nativeEvent: { layout } }) => viewport.setState({ width: layout.width, height: layout.height })}
-      >
-        <Canvas style={{ flex: 1 }}>
-          {background ? <Backdrop store={store} viewport={viewport} /> : null}
-          {highlights.map((mark) => <Mark key={mark.id} mark={mark} />)}
-          <Path path={liveHighlight} transform={liveOffset} color={liveColor} opacity={HIGHLIGHT_ALPHA} style="stroke"
-            blendMode={theme === 'dark' ? 'lighten' : 'multiply'}
-            strokeWidth={SIZES[size] * HIGHLIGHT_SCALE} strokeCap="round" strokeJoin="round" />
-          {inks.map((mark) => <Mark key={mark.id} mark={mark} />)}
-          <Path path={liveInk} transform={liveOffset} color={liveColor} />
-        </Canvas>
-      </View>
-    </GestureDetector>
+    <View style={[styles.board, style]}>
+      <GestureDetector gesture={gesture}>
+        <View
+          style={styles.fill}
+          onLayout={({ nativeEvent: { layout } }) => {
+            editor.setView(layout.width, layout.height, PixelRatio.get());
+            if (autoFit) editor.fitContent();
+          }}
+        >
+          <Canvas style={styles.fill}>
+            <Picture picture={scene} />
+            <Picture picture={overlay} />
+          </Canvas>
+        </View>
+      </GestureDetector>
+      {watermark ? <Watermark store={store} {...watermarkInset} /> : null}
+      <TextField store={store} />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  board: { flex: 1, overflow: 'hidden' },
+  fill: { flex: 1 },
+  field: {
+    position: 'absolute',
+    padding: 0,
+    margin: 0,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    textAlignVertical: 'top',
+    includeFontPadding: false,
+    ...(Platform.OS === 'web' ? { outlineStyle: 'none', overflow: 'hidden', resize: 'none' } as object : {}),
+  },
+  mark: { position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 5 },
+  markDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#2f6fed' },
+  markText: { fontSize: 12, fontWeight: '600' },
+});

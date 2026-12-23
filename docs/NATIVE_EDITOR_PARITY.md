@@ -102,4 +102,17 @@ Keep the tool model and command registry in QuickDraw. Tron components render co
 
 ## Current implementation status
 
-The initial native package is a foundation: Skia freehand ink/highlighter matching the web renderer, paper backdrops, light/dark themes, basic Zustand store/history operations and a device-neutral spatial stylus sample contract. `examples/native-board` binds those commands, and only those, to Tron `ToolRail`, `IconButton`, `MenuButton` and `AlertDialog`. It has been checked in a web build only, not on iOS or Android. It does **not** yet implement the full control matrix above. Do not mark the native editor complete or merge it as parity-complete until the release gates are satisfied.
+The native package runs core's `Editor` through a host seam (`packages/core/src/platform.js` and the overridable methods on `Editor`), so tools, hit testing, transforms, history and the scene renderer are shared code and not ports. `examples/native-board` binds them to Tron UI.
+
+| Area | State |
+| --- | --- |
+| Tool rail | Done: every tool in the matrix. Image crop is not in the web editor either. |
+| Style controls | Done: color, size, line, fill, font and opacity, shown only where they apply. Text alignment has no control on web or native. |
+| Board controls | Done, except grouping, which core does not have. |
+| Keyboard | The full map works in web builds. iOS and Android need a hardware-key module. |
+| Responsive | Checked at 320, 390, 844 and 1180 points wide. Foldable regions are not handled. |
+| Accessibility | Controls have names, roles and states from Tron. No screen reader pass yet, and board contents are not exposed. |
+| Device testing | None yet. Verified in a browser build; iOS and Android bundle. |
+| Spatial, Moyo and Yjs | Not started here. Spatial strokes still cover freehand only. |
+
+Do not mark the native editor complete until the release gates are satisfied.

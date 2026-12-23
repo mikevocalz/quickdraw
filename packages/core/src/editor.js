@@ -7,8 +7,9 @@ import { Store, newId } from './store.js'
 import { themeOf, SIZES, FONT_SIZES, FONTS, GEO_IDS, COLOR_IDS, GRID_IDS, GRID_STEP, GRID_BAND, GRID_MAJOR } from './palette.js'
 import {
   localBounds, pageBounds, toLocal, drawShape, hitShape, marqueeHits,
-  scaleShape, textLayout, noteLayout, NOTE_W, sampleLinePts, resetTextLayouts,
+  scaleShape, textLayout, noteLayout, geoLabelLayout, NOTE_W, sampleLinePts, resetTextLayouts,
 } from './shapes.js'
+import { platform } from './platform.js'
 import { boundsUnion, boundsExpand, boundsContain, clamp, rotWith } from './geometry.js'
 
 const ZOOM_MIN = 0.05
@@ -22,6 +23,16 @@ const DEFAULT_STYLES = { color: 'blue', size: 'm', dash: 'draw', fill: 'none', f
 const ALL_TYPES = ['draw', 'highlight', 'geo', 'arrow', 'line', 'text', 'note', 'image']
 
 const hundredth = (v) => Math.round(v * 100) / 100
+
+// which shape types each style reaches
+export const STYLE_TYPES = {
+  color: ['draw', 'highlight', 'geo', 'arrow', 'line', 'text', 'note'],
+  size: ['draw', 'highlight', 'geo', 'arrow', 'line', 'text', 'note'],
+  dash: ['draw', 'geo', 'arrow', 'line'],
+  fill: ['geo'],
+  font: ['text', 'note', 'geo'],
+  opacity: ALL_TYPES,
+}
 
 export const TOOLS = ['select', 'hand', 'draw', 'highlight', 'eraser', 'laser', 'arrow', 'line', 'geo', 'text', 'note']
 
@@ -37,6 +48,7 @@ const bendMidpoint = (pr) => {
 export class Editor {
   constructor({ container, store, theme = 'light', grid = 'lines', readonly = false, camera, styles, geoKind } = {}) {
     this.container = container
+    this.handleReach = HANDLE // how far from a handle's center a press still grabs it
     this.store = store || new Store()
     this.theme = themeOf(theme)
     this.grid = GRID_IDS.includes(grid) ? grid : 'lines'
@@ -66,17 +78,7 @@ export class Editor {
     this._ptrType = new Map() // pointerId -> pointerType, for pen-mode gating
     this._destroyed = false
 
-    // DOM
-    container.classList.add('qd-root')
-    container.tabIndex = 0
-    this.canvas = document.createElement('canvas')
-    this.canvas.className = 'qd-canvas'
-    this.overlay = document.createElement('canvas')
-    this.overlay.className = 'qd-overlay'
-    container.prepend(this.overlay)
-    container.prepend(this.canvas)
-
-    this._bind()
+    this._mount()
     this._unsubStore = this.store.listen(() => {
       this._pruneSelection()
       this.requestRender()
@@ -85,17 +87,36 @@ export class Editor {
     // history moves on its own channel: the end of a gesture batch changes
     // canUndo/canRedo without emitting a document diff
     this._unsubHistory = this.store.listenHistory(() => this.emit('history'))
-    // the bundled hand font lands after the first paint: text measured with
-    // the fallback would keep the wrong box, so re-measure when fonts arrive
-    this._onFonts = () => {
-      if (this._destroyed) return
-      resetTextLayouts()
-      this.requestRender()
-    }
+    this.requestRender()
+  }
+
+  // ---- host ----------------------------------------------------------------
+  // _mount and _unmount hold what ties the editor to a page. A native host
+  // extends Editor and replaces them, along with viewSize, _evPoint, render,
+  // _syncCursor, _crossfadeTheme, _openTextField, _layoutTextEditor and the
+  // clipboard and image pickers.
+  _mount() {
+    const { container } = this
+    container.classList.add('qd-root')
+    container.tabIndex = 0
+    this.canvas = document.createElement('canvas')
+    this.canvas.className = 'qd-canvas'
+    this.overlay = document.createElement('canvas')
+    this.overlay.className = 'qd-overlay'
+    container.prepend(this.overlay)
+    container.prepend(this.canvas)
+    this._bind()
+    this._onFonts = () => this.refreshFonts()
     if (typeof document !== 'undefined' && document.fonts) {
       document.fonts.addEventListener('loadingdone', this._onFonts)
       document.fonts.load(`500 20px ${FONTS.draw}`, 'Ag').then(this._onFonts, () => {})
     }
+  }
+  // the bundled hand font lands after the first paint: text measured with
+  // the fallback would keep the wrong box, so re-measure when fonts arrive
+  refreshFonts() {
+    if (this._destroyed) return
+    resetTextLayouts()
     this.requestRender()
   }
 
@@ -361,18 +382,10 @@ export class Editor {
   setStyle(key, value) {
     this.styles = { ...this.styles, [key]: value }
     if (this.selection.size) {
-      const APPLIES = {
-        color: ['draw', 'highlight', 'geo', 'arrow', 'line', 'text', 'note'],
-        size: ['draw', 'highlight', 'geo', 'arrow', 'line', 'text', 'note'],
-        dash: ['draw', 'geo', 'arrow', 'line'],
-        fill: ['geo'],
-        font: ['text', 'note', 'geo'],
-        opacity: ALL_TYPES,
-      }
       this.store.transact(() => {
         for (const id of this.selection) {
           const s = this.store.get(id)
-          if (s && APPLIES[key]?.includes(s.type)) this.store.update(id, { props: { [key]: value } })
+          if (s && STYLE_TYPES[key]?.includes(s.type)) this.store.update(id, { props: { [key]: value } })
         }
       })
     }
@@ -1033,18 +1046,26 @@ export class Editor {
     const shape = this.store.get(id)
     if (!shape) return
     if (!fresh) this.store.beginBatch()
+    const value = field === 'label' ? shape.props.label || '' : shape.props.text || ''
+    const ta = this._openTextField(value, (next) => {
+      this.store.update(id, { props: field === 'label' ? { label: next } : { text: next } })
+      this._layoutTextEditor()
+    })
+    this.editing = { id, field, textarea: ta, fresh }
+    this._layoutTextEditor()
+    ta.focus()
+    if (!fresh) ta.select()
+    this.emit('edit')
+    this.requestRender()
+  }
+  // returns the field: focus(), select() and remove()
+  _openTextField(value, onInput) {
     const ta = document.createElement('textarea')
     ta.className = 'qd-text-edit'
-    ta.value = field === 'label' ? shape.props.label || '' : shape.props.text || ''
+    ta.value = value
     ta.spellcheck = false
     this.container.appendChild(ta)
-    this.editing = { id, field, textarea: ta, fresh }
-    const sync = () => {
-      const patch = field === 'label' ? { label: ta.value } : { text: ta.value }
-      this.store.update(id, { props: patch })
-      this._layoutTextEditor()
-    }
-    ta.addEventListener('input', sync)
+    ta.addEventListener('input', () => onInput(ta.value))
     ta.addEventListener('keydown', (e) => {
       e.stopPropagation()
       if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
@@ -1055,20 +1076,17 @@ export class Editor {
     })
     ta.addEventListener('pointerdown', (e) => e.stopPropagation())
     ta.addEventListener('blur', () => this._commitText())
-    this._layoutTextEditor()
-    ta.focus()
-    if (!fresh) ta.select()
-    this.emit('edit')
-    this.requestRender()
+    return ta
   }
-  _layoutTextEditor() {
+  // where the text field sits and how it is set, in screen px; null when no
+  // text is being edited
+  textFieldLayout() {
     const ed = this.editing
-    if (!ed) return
+    if (!ed) return null
     const shape = this.store.get(ed.id)
-    if (!shape) return
+    if (!shape) return null
     const z = this.camera.z
-    const ta = ed.textarea
-    let lay, pos, w, h, align = 'left'
+    let lay, pos, w, h, align = 'left', fontSize, font, lineHeight, paddingTop = 0
     if (shape.type === 'note') {
       lay = noteLayout(shape)
       const s = shape.props.scale || 1
@@ -1079,19 +1097,22 @@ export class Editor {
       w = (NOTE_W - 40) * s
       h = lay.textH * s
       align = 'center'
-      ta.style.font = `500 ${lay.fontSize * s * z}px ${lay.font}`
-      ta.style.lineHeight = lay.lh * s * z + 'px'
+      fontSize = lay.fontSize * s * z
+      font = lay.font
+      lineHeight = lay.lh * s * z
     } else if (shape.type === 'geo' && ed.field === 'label') {
       const p = shape.props
       const fs = FONT_SIZES[p.labelSize || 's'] * (p.labelScale || 1)
-      const fam = FONTS[p.font || 'draw']
       pos = this.pageToScreen(shape.x + 8, shape.y + 8)
       w = p.w - 16
       h = p.h - 16
       align = 'center'
-      ta.style.font = `500 ${fs * z}px ${fam}`
-      ta.style.lineHeight = fs * 1.3 * z + 'px'
-      ta.style.paddingTop = Math.max(0, (h * z) / 2 - fs * 1.3 * z) / 2 + 'px'
+      fontSize = fs * z
+      font = FONTS[p.font || 'draw']
+      lineHeight = fs * 1.3 * z
+      // start where the canvas centers the lines, so committing doesn't move them
+      const lines = geoLabelLayout(shape)?.lines.length || 1
+      paddingTop = Math.max(0, (h * z - lines * lineHeight) / 2)
     } else {
       lay = textLayout(shape)
       pos = this.pageToScreen(shape.x, shape.y)
@@ -1099,17 +1120,32 @@ export class Editor {
       h = lay.h + 4
       const p = shape.props
       align = p.align === 'middle' ? 'center' : p.align === 'end' ? 'right' : 'left'
-      ta.style.font = `500 ${lay.fontSize * z}px ${lay.font}`
-      ta.style.lineHeight = lay.lh * z + 'px'
+      fontSize = lay.fontSize * z
+      font = lay.font
+      lineHeight = lay.lh * z
     }
     const col = this.theme.colors[shape.props.color || 'black']
-    ta.style.left = pos.x + 'px'
-    ta.style.top = pos.y + 'px'
-    ta.style.width = w * z + 'px'
-    ta.style.height = h * z + 'px'
-    ta.style.textAlign = align
-    ta.style.color = shape.type === 'note' ? this.theme.noteText : col.stroke
-    ta.style.opacity = shape.props.opacity ?? 1
+    return {
+      x: pos.x, y: pos.y, w: w * z, h: h * z, align, fontSize, font, lineHeight, paddingTop,
+      fontId: shape.props.font || 'draw',
+      color: shape.type === 'note' ? this.theme.noteText : col.stroke,
+      opacity: shape.props.opacity ?? 1,
+    }
+  }
+  _layoutTextEditor() {
+    const l = this.textFieldLayout()
+    if (!l) return
+    const { style } = this.editing.textarea
+    style.font = `500 ${l.fontSize}px ${l.font}`
+    style.lineHeight = l.lineHeight + 'px'
+    style.paddingTop = l.paddingTop + 'px'
+    style.left = l.x + 'px'
+    style.top = l.y + 'px'
+    style.width = l.w + 'px'
+    style.height = l.h + 'px'
+    style.textAlign = l.align
+    style.color = l.color
+    style.opacity = l.opacity
   }
   _commitText() {
     const ed = this.editing
@@ -1309,7 +1345,7 @@ export class Editor {
       pts.push({ which: 'bend', x: one.x + bm.x, y: one.y + bm.y })
       for (const h of pts) {
         const s = this.pageToScreen(h.x, h.y)
-        if (Math.hypot(s.x - sx, s.y - sy) <= HANDLE + 3) return { kind: 'handle', which: h.which, id: one.id }
+        if (Math.hypot(s.x - sx, s.y - sy) <= this.handleReach + 3) return { kind: 'handle', which: h.which, id: one.id }
       }
       return null
     }
@@ -1321,7 +1357,7 @@ export class Editor {
     if (rotatable) {
       const rx = (tl.x + br.x) / 2
       const ry = tl.y - 22
-      if (Math.hypot(rx - sx, ry - sy) <= HANDLE + 2) return { kind: 'rotate' }
+      if (Math.hypot(rx - sx, ry - sy) <= this.handleReach + 2) return { kind: 'rotate' }
     }
     // resize handles are hidden for a single rotated shape (correct > buggy)
     if (one && one.rot) return null
@@ -1330,7 +1366,7 @@ export class Editor {
     for (const which of ['tl', 'tr', 'bl', 'br', 't', 'b', 'l', 'r']) {
       const hx = which.length === 2 ? xs[which[1]] : which === 'l' || which === 'r' ? xs[which] : xs.m
       const hy = which.length === 2 ? ys[which[0]] : which === 't' || which === 'b' ? ys[which] : ys.m
-      if (Math.abs(hx - sx) <= HANDLE && Math.abs(hy - sy) <= HANDLE) {
+      if (Math.abs(hx - sx) <= this.handleReach && Math.abs(hy - sy) <= this.handleReach) {
         return { kind: 'resize', which: which.length === 2 ? which : which === 'l' || which === 'r' ? which : which }
       }
     }
@@ -1488,8 +1524,9 @@ export class Editor {
   }
 
   // ---- clipboard / images --------------------------------------------------
-  async copySelection() {
-    if (!this.selection.size) return
+  // the selection as a JSON-safe payload, images included; null when empty
+  selectionPayload() {
+    if (!this.selection.size) return null
     const shapes = []
     const assets = {}
     for (const id of this.selection) {
@@ -1501,8 +1538,13 @@ export class Editor {
         if (a) assets[a.id] = a
       }
     }
+    return { quickdraw: 1, shapes, assets }
+  }
+  async copySelection() {
+    const payload = this.selectionPayload()
+    if (!payload) return
     try {
-      await navigator.clipboard.writeText(JSON.stringify({ quickdraw: 1, shapes, assets }))
+      await navigator.clipboard.writeText(JSON.stringify(payload))
     } catch (e) { console.warn('board copy failed', e) }
   }
   async pasteFromClipboard() {
@@ -1565,26 +1607,32 @@ export class Editor {
   async importImageBlobs(blobs, at) {
     for (const blob of blobs) {
       try {
-        const { src, w, h } = await readImage(blob)
-        const vp = this.viewportPageBounds()
-        // land at a comfortable size: at most ~60% of the view
-        const scale = Math.min(1, (vp.w * 0.6) / w, (vp.h * 0.6) / h)
-        const pw = Math.max(8, w * scale)
-        const ph = Math.max(8, h * scale)
-        const cx = at ? at.x : vp.x + vp.w / 2
-        const cy = at ? at.y : vp.y + vp.h / 2
-        const assetId = newId('asset')
-        this.store.transact(() => {
-          this.store.put({ id: assetId, typeName: 'asset', src, w, h })
-          this.store.put({
-            id: newId(), typeName: 'shape', type: 'image',
-            x: cx - pw / 2, y: cy - ph / 2, rot: 0, z: this.store.maxZ() + 1,
-            props: { w: pw, h: ph, assetId },
-          })
-        })
+        this.placeImage(await readImage(blob), at)
         if (at) { at = { x: at.x + 24, y: at.y + 24 } }
       } catch (e2) { console.warn('image import failed', e2) }
     }
+  }
+  // put a decoded image ({ src: data URL, w, h }) on the board, centered on
+  // the page point `at` or the middle of the view; returns the shape's id
+  placeImage({ src, w, h }, at) {
+    const vp = this.viewportPageBounds()
+    // land at a comfortable size: at most ~60% of the view
+    const scale = Math.min(1, (vp.w * 0.6) / w, (vp.h * 0.6) / h)
+    const pw = Math.max(8, w * scale)
+    const ph = Math.max(8, h * scale)
+    const cx = at ? at.x : vp.x + vp.w / 2
+    const cy = at ? at.y : vp.y + vp.h / 2
+    const assetId = newId('asset')
+    const id = newId()
+    this.store.transact(() => {
+      this.store.put({ id: assetId, typeName: 'asset', src, w, h })
+      this.store.put({
+        id, typeName: 'shape', type: 'image',
+        x: cx - pw / 2, y: cy - ph / 2, rot: 0, z: this.store.maxZ() + 1,
+        props: { w: pw, h: ph, assetId },
+      })
+    })
+    return id
   }
   pickImage() {
     const input = document.createElement('input')
@@ -1599,7 +1647,16 @@ export class Editor {
   // Renders the drawing into a PNG at crisp resolution — with the paper
   // behind it, or on transparency. Everything by default; pass ids (a Set)
   // to export just those shapes.
-  async exportImage({ background = true, scale = 2, margin = 48, ids = null } = {}) {
+  async exportImage({ background = true, ...opts } = {}) {
+    const plan = this._exportPlan(opts)
+    if (!plan) return null
+    const canvas = platform.createCanvas(plan.width, plan.height)
+    // make sure every image asset is decoded before the snap
+    await this._decodeAssets(plan.shapes)
+    this._paintExport(canvas.getContext('2d'), plan, background)
+    return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'))
+  }
+  _exportPlan({ scale = 2, margin = 48, ids = null } = {}) {
     let b = null
     const shapes = this.shapesSorted().filter((s) => !ids || ids.has(s.id))
     for (const s of shapes) b = boundsUnion(b, pageBounds(s))
@@ -1608,21 +1665,17 @@ export class Editor {
     // stay under ~24MP however big the drawing is
     const cap = Math.sqrt(24e6 / (b.w * b.h))
     const k = Math.min(scale, cap)
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(b.w * k))
-    canvas.height = Math.max(1, Math.round(b.h * k))
-    const ctx = canvas.getContext('2d')
+    return { shapes, b, k, width: Math.max(1, Math.round(b.w * k)), height: Math.max(1, Math.round(b.h * k)) }
+  }
+  _paintExport(ctx, { shapes, b, k, width, height }, background) {
     if (background) {
       ctx.fillStyle = this.theme.background
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.fillRect(0, 0, width, height)
       // the grid travels with the paper: an exported board looks like the board
-      this._drawGrid(ctx, { x: -b.x, y: -b.y, z: k }, canvas.width, canvas.height, 1)
+      this._drawGrid(ctx, { x: -b.x, y: -b.y, z: k }, width, height, 1)
     }
     ctx.setTransform(k, 0, 0, k, -b.x * k, -b.y * k)
-    // make sure every image asset is decoded before the snap
-    await this._decodeAssets(shapes)
     for (const s of shapes) drawShape(ctx, s, { theme: this.theme, store: this.store, zoom: k })
-    return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'))
   }
   async _decodeAssets(shapes) {
     const waits = []
@@ -1787,16 +1840,18 @@ export class Editor {
     ctx.restore()
   }
 
+  _flushPendingFit() {
+    if (!this._pendingFit) return
+    const { w, h } = this.viewSize()
+    if (w <= 1 || h <= 1) return
+    const fit = this._pendingFit
+    this._pendingFit = null
+    fit()
+  }
+
   render() {
     if (this._destroyed) return
-    if (this._pendingFit) {
-      const { w: pw, h: ph } = this.viewSize()
-      if (pw > 1 && ph > 1) {
-        const fit = this._pendingFit
-        this._pendingFit = null
-        fit()
-      }
-    }
+    this._flushPendingFit()
     const { w, h } = this.viewSize()
     const dpr = Math.min(2, window.devicePixelRatio || 1)
     for (const c of [this.canvas, this.overlay]) {
@@ -1807,15 +1862,16 @@ export class Editor {
     }
     const ctx = this.canvas.getContext('2d')
     this.renderScene(ctx, this.camera, w, h, { dpr, hideEditing: true })
-    this._renderOverlay(w, h, dpr)
+    const octx = this.overlay.getContext('2d')
+    octx.setTransform(1, 0, 0, 1, 0, 0)
+    octx.clearRect(0, 0, this.overlay.width, this.overlay.height)
+    this._renderOverlay(octx, dpr)
     this._renderCapture()
     if (this.editing) this._layoutTextEditor()
   }
 
-  _renderOverlay(w, h, dpr) {
-    const ctx = this.overlay.getContext('2d')
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.clearRect(0, 0, this.overlay.width, this.overlay.height)
+  // selection, marquee, eraser trail and laser, into a cleared context
+  _renderOverlay(ctx, dpr) {
     ctx.scale(dpr, dpr)
     const cam = this.camera
     const t = this.theme
@@ -1999,14 +2055,17 @@ export class Editor {
   destroy() {
     this._destroyed = true
     this._commitText()
-    this._themeFade?.remove()
-    this._themeFade = null
     cancelAnimationFrame(this._raf)
     cancelAnimationFrame(this._camAnim)
     cancelAnimationFrame(this._fitEaseRaf || 0)
     cancelAnimationFrame(this._laserRaf || 0)
     this._unsubStore()
     this._unsubHistory()
+    this._unmount()
+  }
+  _unmount() {
+    this._themeFade?.remove()
+    this._themeFade = null
     if (typeof document !== 'undefined' && document.fonts) document.fonts.removeEventListener('loadingdone', this._onFonts)
     this._ro.disconnect()
     const c = this.container

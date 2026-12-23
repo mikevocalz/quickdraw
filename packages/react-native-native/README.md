@@ -31,19 +31,68 @@ export function HomeworkBoard() {
 }
 ```
 
-The current package supplies a drawing surface and store foundation, not the complete QuickDraw editor UI. The full editor must use NYC Tron UI for every visible control: `ToolRail`, `AdaptiveDock`, `ContextualToolbar`, `IconButton`, `MenuButton`, `SliderField`, inspector/property primitives and responsive shell components. QuickDraw owns typed editor commands and the document; Tron UI renders the controls and calls those commands. Do not create a parallel toolbar or use a WebView.
+The package supplies the board: every tool, the document and the camera. Controls stay with your app and use NYC Tron UI. [examples/native-board](../../examples/native-board) is a complete editor built that way.
 
 No React useState is used. Zustand owns render-affecting editor state; refs are reserved for gesture/resource lifetimes.
 
 See [Native editor parity and Tron UI contract](../../docs/NATIVE_EDITOR_PARITY.md) for the complete control inventory, architecture boundaries and release gates. The initial native canvas is explicitly not feature-parity complete.
 
-## Paper, ink and samples
+## Tools and styles
 
-The canvas draws QuickDraw's paper with one of the web board's backdrops: `none`, `lines` (default), `ruled`, `dots`, `crosses` or `iso`. Set it with the `grid` option or `setGrid`. Pass `background={false}` to lay ink over your own view.
+The board runs the same `Editor` as `@quickdrawjs/core`, drawn with Skia and fed by Gesture Handler, so tools behave as they do on the web. The store mirrors it for your controls:
 
-Pen, highlighter, line styles and stacking follow the web renderer: highlighter lies under ink, multiplies into light paper and lightens dark paper. The stroke in progress is drawn from the record it will commit, so it does not change shape when the pen lifts. Strokes from a spatial stylus preview the same way.
+```tsx
+const tool = useStore(board, (state) => state.tool);
+board.getState().setTool('arrow');       // select, hand, draw, highlight, eraser, laser, arrow, line, geo, text, note
+board.getState().setGeoKind('star');     // restyles selected shapes, or arms the shape tool
+board.getState().setStyle('fill', 'pattern');
+```
 
-`inkSample(width, height, { size, tool })` returns the path of a short stroke made by the same engine, and `inkColor(color, theme)` resolves a named color. Use them to draw tool, size and color controls that match the board. [examples/native-board](../../examples/native-board) does this with NYC Tron UI.
+| State | |
+| --- | --- |
+| `styles` | Styles of the selection, `null` where mixed, or of the pen |
+| `activeStyles` | The styles that do anything for this tool or selection; hide the rest |
+| `selection`, `selectedGeoKind` | What is selected |
+| `zoom`, `penMode`, `readonly`, `canUndo`, `canRedo` | |
+| `editor` | Everything else: `duplicateSelection`, `bringToFront`, `selectAll`, `fitContent`, `zoomBy`, `exportPng`, `copySelection`, `pasteFromClipboard`, `pickImage` |
+
+`exportPng({ background, scale, margin, ids })` returns a PNG data URL, or `null` for an empty board. Once a stylus is used, fingers move the board and stop drawing; `setPenMode(false)` turns that off.
+
+Images and the clipboard need platform modules, so you pass them in:
+
+```ts
+createQuickDrawNativeStore({
+  clipboard: Clipboard,                  // expo-clipboard; add getImageAsync to paste images
+  pickImages: async () => ['data:image/jpeg;base64,...'],
+});
+```
+
+## Canvas props
+
+| Prop | Default | |
+| --- | --- | --- |
+| `readonly` | | View only |
+| `autoFit` | `false` | Fit the drawing on mount and resize |
+| `background` | `true` | `false` lays ink over your own view |
+| `watermark`, `watermarkInset` | `true` | The corner mark, and its distance from the edges |
+| `onStrokeCommitted` | | Called with each freehand stroke |
+
+Listen for document changes with `board.getState().document.listen((diff, source) => {})`.
+
+## Fonts
+
+Text uses the closest system face until you register one. The web board's face is Libre Baskerville:
+
+```ts
+registerQuickDrawFont('draw', { data: ttfBytes }, 'QuickDraw-draw');
+board.getState().editor.refreshFonts();
+```
+
+The last argument is the name the same font is loaded under in React Native, so text looks alike while it is typed. The ids are `draw`, `sans`, `serif` and `mono`. CanvasKit has no system fonts, so a web build must register at least one.
+
+## Ink samples
+
+`inkSample(width, height, { size, tool })` returns the path of a short stroke from the board's ink engine, and `inkColor(color, theme)` resolves a named color. Use them for controls that match the ink.
 
 ## Sharing the document with Viro
 
@@ -78,10 +127,8 @@ Tracking loss and leaving the surface cancel the current stroke and block re-ent
 
 ## Current scope
 
-- Native Skia rendering with paper, backdrops and light/dark themes; no WebView.
-- Pressure-sensitive freehand records in the existing QuickDraw snapshot/diff format.
-- Zustand store with one-gesture undo/redo, clear, erase-by-record-id, snapshot load and diff apply.
-- Spatial stylus input contract for Muse and MX Ink adapters.
-- Toolbar/chrome remains host-owned so Moyo can use NYC Tron UI.
+- All eleven web tools, seven shapes, styles, selection handles, labels, images, camera, history and PNG export.
+- One finger draws, two fingers pan and zoom, a double tap edits text.
+- Spatial stylus input for Muse and MX Ink adapters, freehand only.
 
-Text editing, image placement, arbitrary shape tools, multi-user transport, native 3D freehand geometry, and Viro's Quest stylus event bridge are separate follow-up work. This package does not claim those features are implemented.
+Checked in a browser build and by unit tests. It bundles for iOS and Android but has not been run on either, and stylus pressure has not been tried on hardware. Emoji and scripts your font lacks use system fonts and are drawn character by character, so joined emoji and connected scripts such as Arabic can come apart.

@@ -1,10 +1,14 @@
 # Native board
 
-An Expo app that puts [NYC Tron UI](https://github.com/mikevocalz/NYC-Tron-UI) controls around `QuickDrawNativeCanvas`. Every control calls a board command that works today: pen, highlighter, four sizes, twelve colors, undo, redo, paper, theme and clear.
+A complete drawing app: `QuickDrawNativeCanvas` with [NYC Tron UI](https://github.com/mikevocalz/NYC-Tron-UI) controls for everything the web toolbar does.
 
 ![The board on a phone, light paper, and on a tablet, dark paper](./screenshot.png)
 
-The size and color swatches are strokes from QuickDraw's ink engine, drawn with the tool in hand. The tray is a 6 by 3 grid at the bottom of a phone and turns on its side at 700 points wide.
+- **Dock:** every tool. Narrow screens move some behind More tools, in the web toolbar's order.
+- **Color and style:** only what the current tool or selection uses. Swatches are strokes from QuickDraw's ink engine.
+- **Top bar:** history, selection actions, paper, theme and the board menu with export, clipboard and zoom.
+
+`src/board.ts` creates the store, `src/files.ts` supplies images, clipboard and sharing, and `src/fonts.ts` loads the text faces.
 
 ## Run it
 
