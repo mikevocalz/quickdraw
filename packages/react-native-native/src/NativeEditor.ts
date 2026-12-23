@@ -1,5 +1,5 @@
 import {
-  Editor, type EditorOptions, type SelectionPayload, type TextFieldHandle, type TextFieldLayout,
+  Editor, type Bounds, type EditorOptions, type SelectionPayload, type TextFieldHandle, type TextFieldLayout,
 } from '@quickdrawjs/core';
 import type { QuickDrawShapeRecord } from './store';
 
@@ -227,7 +227,7 @@ export class NativeEditor extends Editor {
       backend.record(w, h, dpr, (ctx) => this._renderOverlay(ctx, dpr)));
   }
   /** A PNG data URL of the board or of `ids`; null when there is nothing to draw. */
-  exportPng({ background = true, ...opts }: { background?: boolean; scale?: number; margin?: number; ids?: Set<string> | null } = {}): string | null {
+  exportPng({ background = true, ...opts }: { background?: boolean; scale?: number; margin?: number; ids?: Set<string> | null; bounds?: Bounds | null } = {}): string | null {
     const plan = this._exportPlan(opts);
     if (!plan) return null;
     if (!backend) throw new Error('No renderer is installed.');

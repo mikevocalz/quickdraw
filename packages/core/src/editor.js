@@ -1646,7 +1646,7 @@ export class Editor {
   // ---- export --------------------------------------------------------------
   // Renders the drawing into a PNG at crisp resolution — with the paper
   // behind it, or on transparency. Everything by default; pass ids (a Set)
-  // to export just those shapes.
+  // to export just those shapes, or bounds for a fixed area of the board.
   async exportImage({ background = true, ...opts } = {}) {
     const plan = this._exportPlan(opts)
     if (!plan) return null
@@ -1656,12 +1656,13 @@ export class Editor {
     this._paintExport(canvas.getContext('2d'), plan, background)
     return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'))
   }
-  _exportPlan({ scale = 2, margin = 48, ids = null } = {}) {
+  _exportPlan({ scale = 2, margin = 48, ids = null, bounds = null } = {}) {
     let b = null
     const shapes = this.shapesSorted().filter((s) => !ids || ids.has(s.id))
     for (const s of shapes) b = boundsUnion(b, pageBounds(s))
     if (!b) return null
-    b = boundsExpand(b, margin)
+    // a fixed area lines up with the board it came from, however little is drawn
+    b = bounds ?? boundsExpand(b, margin)
     // stay under ~24MP however big the drawing is
     const cap = Math.sqrt(24e6 / (b.w * b.h))
     const k = Math.min(scale, cap)

@@ -25,6 +25,16 @@ const tap = (x: number, y: number) => drag([x, y], [x, y]);
 
 beforeEach(() => open());
 
+describe('export area', () => {
+  it('crops to the drawing, or keeps the area it is given', () => {
+    const page = { x: 0, y: 0, w: 400, h: 250 };
+    expect(state().editor._exportPlan({ bounds: page })).toBeNull();
+    drag([100, 100], [140, 120]);
+    expect(state().editor._exportPlan({ scale: 1 })?.width).toBeLessThan(200);
+    expect(state().editor._exportPlan({ scale: 2, bounds: page })).toMatchObject({ b: page, k: 2, width: 800, height: 500 });
+  });
+});
+
 describe('gesture events', () => {
   it('span the first landing to the last lift, after the stroke is in the document', () => {
     const seen: string[] = [];

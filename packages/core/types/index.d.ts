@@ -333,7 +333,8 @@ export class Editor {
   pickImage(): void | Promise<void>
 
   /** Render the drawing to a PNG blob (null when the board is empty). */
-  exportImage(opts?: { background?: boolean; scale?: number; margin?: number; ids?: Set<string> | null }): Promise<Blob | null>
+  /** Crops to the drawing plus `margin`, or to `bounds` in board coordinates. */
+  exportImage(opts?: { background?: boolean; scale?: number; margin?: number; ids?: Set<string> | null; bounds?: Bounds | null }): Promise<Blob | null>
 
   // rendering
   requestRender(): void
@@ -378,7 +379,7 @@ export class Editor {
   _cancelSession(): void
   _flushPendingFit(): void
   _renderOverlay(ctx: CanvasRenderingContext2D, dpr: number): void
-  _exportPlan(opts?: { scale?: number; margin?: number; ids?: Set<string> | null }): ExportPlan | null
+  _exportPlan(opts?: { scale?: number; margin?: number; ids?: Set<string> | null; bounds?: Bounds | null }): ExportPlan | null
   _paintExport(ctx: CanvasRenderingContext2D, plan: ExportPlan, background: boolean): void
   _pasteShapes(payload: SelectionPayload): void
   _beginErase(p: { x: number; y: number }): void

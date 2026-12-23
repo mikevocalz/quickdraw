@@ -1,6 +1,6 @@
 {
   "name": "@quickdrawjs/react-native-native",
-  "version": "0.4.0-native.3",
+  "version": "0.4.0-native.4",
   "description": "Native React Native and Expo drawing surface powered by Skia and Zustand. No WebView.",
   "type": "module",
   "main": "./src/index.ts",
@@ -14,7 +14,7 @@
   "scripts": { "test": "vitest run test", "typecheck": "tsc --noEmit -p tsconfig.json" },
   "sideEffects": false,
   "keywords": ["react-native", "expo", "native-canvas", "skia", "stylus", "whiteboard", "zustand", "quickdraw"],
-  "dependencies": { "@quickdrawjs/core": "0.4.0-native.3", "zustand": "^5.0.8" },
+  "dependencies": { "@quickdrawjs/core": "0.4.0-native.4", "zustand": "^5.0.8" },
   "peerDependencies": {
     "@shopify/react-native-skia": ">=2.0.0",
     "react": ">=18",

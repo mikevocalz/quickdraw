@@ -29,7 +29,8 @@ export interface QuickdrawRef {
   clear(): void
   fitContent(animate?: number): void
   getSnapshot(): Promise<Snapshot>
-  exportPng(opts?: { background?: boolean; scale?: number; margin?: number }): Promise<string | null>
+  /** Crops to the drawing plus `margin`, or to `bounds` in board coordinates. */
+  exportPng(opts?: { background?: boolean; scale?: number; margin?: number; bounds?: { x: number; y: number; w: number; h: number } }): Promise<string | null>
 }
 
 export interface QuickdrawProps {

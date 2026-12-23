@@ -56,7 +56,7 @@ board.getState().setStyle('fill', 'pattern');
 | `zoom`, `penMode`, `readonly`, `canUndo`, `canRedo` | |
 | `editor` | Everything else: `duplicateSelection`, `bringToFront`, `selectAll`, `fitContent`, `zoomBy`, `exportPng`, `copySelection`, `pasteFromClipboard`, `pickImage` |
 
-`exportPng({ background, scale, margin, ids })` returns a PNG data URL, or `null` for an empty board. Once a stylus is used, fingers move the board and stop drawing; `setPenMode(false)` turns that off.
+`exportPng({ background, scale, margin, ids, bounds })` returns a PNG data URL, or `null` for an empty board. It crops to the drawing; pass `bounds` in board coordinates for a fixed area, such as a page shown in a scene. Once a stylus is used, fingers move the board and stop drawing; `setPenMode(false)` turns that off.
 
 Images and the clipboard need platform modules, so you pass them in:
 

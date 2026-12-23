@@ -6,7 +6,7 @@ versioned in lockstep.
 
 ## Unreleased
 
-Versioned `0.4.0-native.3` until it is released. The published `0.3.0` has the
+Versioned `0.4.0-native.4` until it is released. The published `0.3.0` has the
 same number as this branch used to, but not the host seam the native package
 needs, so the four packages now move together and ask for each other exactly.
 
@@ -21,6 +21,7 @@ needs, so the four packages now move together and ask for each other exactly.
 - Fixed: a spatial pen erases with the eraser selected; it used to draw ink.
 - `NativeEditor` emits `gesturestart` and `gestureend`, so a host can group what
   one gesture changed, and `/store` opens a board without Skia, for tests.
+- Export takes `bounds`, a fixed area of the board in place of a crop to the ink.
 - Fixed: a shape's label sat high while it was typed, then jumped to the middle.
 
 ## 0.3.0 — 2026-10-12
