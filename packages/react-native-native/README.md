@@ -10,12 +10,10 @@ ArtCraft is a creative-workflow reference, not a runtime dependency. Application
 
 ## Install
 
-Install the package alongside its native peers:
-
-~~~sh
+```sh
 npm install @quickdrawjs/react-native-native zustand
 npm install @shopify/react-native-skia react-native-gesture-handler
-~~~
+```
 
 Configure Skia and Gesture Handler as required by their platform setup guides.
 
@@ -23,7 +21,7 @@ Configure Skia and Gesture Handler as required by their platform setup guides.
 
 Create one board store per document and pass it to the canvas:
 
-~~~tsx
+```tsx
 import { QuickDrawNativeCanvas, createQuickDrawNativeStore } from '@quickdrawjs/react-native-native';
 
 const board = createQuickDrawNativeStore({ theme: 'light', color: 'blue', size: 'm' });
@@ -31,15 +29,19 @@ const board = createQuickDrawNativeStore({ theme: 'light', color: 'blue', size: 
 export function HomeworkBoard() {
   return <QuickDrawNativeCanvas store={board} style={{ flex: 1 }} pointerType="stylus" />;
 }
-~~~
+```
 
-The toolbar is intentionally not bundled. Use the host app's Tron UI components and call Zustand actions on the same store. No React useState is used. Zustand owns tool, color, size, theme, active gesture, and document-facing UI state. The canvas subscribes to committed document revisions, not every active stylus sample.
+The current package supplies a drawing surface and store foundation, not the complete QuickDraw editor UI. The full editor must use NYC Tron UI for every visible control: `ToolRail`, `AdaptiveDock`, `ContextualToolbar`, `IconButton`, `MenuButton`, `SliderField`, inspector/property primitives and responsive shell components. QuickDraw owns typed editor commands and the document; Tron UI renders the controls and calls those commands. Do not create a parallel toolbar or use a WebView.
+
+No React useState is used. Zustand owns render-affecting editor state; refs are reserved for gesture/resource lifetimes.
+
+See [Native editor parity and Tron UI contract](../../docs/NATIVE_EDITOR_PARITY.md) for the complete control inventory, architecture boundaries and release gates. The initial native canvas is explicitly not feature-parity complete.
 
 ## Sharing the document with Viro
 
 Pass an existing QuickDraw Store when creating the native canvas store. Viro's QuickDrawBoardSession accepts that same Store, so the 2D Skia canvas and the spatial Viro board edit one document and share undo history/snapshots — no second document and no WebView bridge.
 
-~~~ts
+```ts
 import { Store } from '@quickdrawjs/core';
 import { createQuickDrawNativeStore } from '@quickdrawjs/react-native-native';
 import { createQuickDrawBoardSession } from '@viro-external/ui';
@@ -47,7 +49,7 @@ import { createQuickDrawBoardSession } from '@viro-external/ui';
 const document = new Store();
 const board = createQuickDrawNativeStore({ document });
 const viroSession = createQuickDrawBoardSession({ store: document });
-~~~
+```
 
 Mount QuickDrawNativeCanvas with board in the native 2D view and QuickDrawNativeBoard with viroSession in the Viro scene. Dispose the canvas store wrapper and Viro session when the owning document closes; the shared Store remains the single source of truth until then.
 
@@ -55,12 +57,12 @@ Mount QuickDrawNativeCanvas with board in the native 2D view and QuickDrawNative
 
 Viro adapters can project a device sample onto a drawing surface and feed the same document store:
 
-~~~ts
+```ts
 import { createQuickDrawSpatialInput } from '@quickdrawjs/react-native-native';
 
 const input = createQuickDrawSpatialInput(board);
 input.handle(sample, (frame) => projectStylusToBoard(frame));
-~~~
+```
 
 SpatialStylusSample is device-neutral: pose, tip pressure, button pressure, buttons and tracking state. The Viro visionOS provider supplies Logitech Muse samples; the Quest/OpenXR provider supplies Logitech MX Ink samples. The Viro provider must deliver its sample stream to the app before this adapter can consume it on Quest.
 
