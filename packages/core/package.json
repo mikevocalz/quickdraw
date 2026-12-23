@@ -1,6 +1,6 @@
 {
   "name": "@quickdrawjs/core",
-  "version": "0.4.0-native.2",
+  "version": "0.4.0-native.3",
   "description": "Framework-free infinite-canvas whiteboard engine — the heart of Quickdraw, the MIT-licensed drawing SDK.",
   "type": "module",
   "main": "./src/index.js",

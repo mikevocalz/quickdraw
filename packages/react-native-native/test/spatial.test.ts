@@ -22,8 +22,8 @@ describe('QuickDraw spatial stylus input', () => {
     input.handle({ ...second, tipPressure: 0, tipPressed: false }, project);
 
     const [stroke] = store.getState().document.shapes();
-    expect(stroke.props.pts).toEqual([0, 0, 0.25, 8, 4, 0.9]);
-    expect(stroke.props.isPen).toBe(true);
+    expect(stroke?.props.pts).toEqual([0, 0, 0.25, 8, 4, 0.9]);
+    expect(stroke?.props.isPen).toBe(true);
     store.getState().dispose();
   });
 

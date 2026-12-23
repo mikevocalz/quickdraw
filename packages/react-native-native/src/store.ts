@@ -132,7 +132,7 @@ const roundHundredth = (value: number): number => Math.round(value * 100) / 100;
  * through the same record, so lifting the pen changes nothing on screen.
  */
 export function strokeRecord(active: ActiveStroke, z = 0): QuickDrawShapeRecord {
-  const first = active.points[0];
+  const first = active.points[0]!; // beginStroke starts every stroke with one
   return {
     id: active.id,
     typeName: 'shape',

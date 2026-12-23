@@ -6,7 +6,7 @@ versioned in lockstep.
 
 ## Unreleased
 
-Versioned `0.4.0-native.2` until it is released. The published `0.3.0` has the
+Versioned `0.4.0-native.3` until it is released. The published `0.3.0` has the
 same number as this branch used to, but not the host seam the native package
 needs, so the four packages now move together and ask for each other exactly.
 

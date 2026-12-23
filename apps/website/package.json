@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.3.0",
-    "@quickdrawjs/core": "0.4.0-native.2",
+    "@quickdrawjs/core": "0.4.0-native.3",
     "astro": "^5.7.0"
   }
 }

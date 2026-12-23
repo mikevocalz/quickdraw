@@ -25,7 +25,10 @@ const colors = new Map<string, SkColor>();
 function color(css: string, alpha: number): SkColor {
   let parsed = colors.get(css);
   if (!parsed) colors.set(css, parsed = Skia.Color(css));
-  return alpha === 1 ? parsed : Float32Array.of(parsed[0], parsed[1], parsed[2], parsed[3] * alpha);
+  if (alpha === 1) return parsed;
+  const faded = Float32Array.from(parsed);
+  faded.set([(parsed[3] ?? 1) * alpha], 3);
+  return faded;
 }
 
 class SkiaPath {
@@ -124,7 +127,8 @@ function textRuns(text: string, css: string): Run[] {
     let font = main;
     if (main.getGlyphIDs(char)[0] === 0) {
       const at = fallbackFaces.findIndex((candidate, i) => fontOf(candidate, `fallback${i}`, size).getGlyphIDs(char)[0] !== 0);
-      if (at >= 0) font = fontOf(fallbackFaces[at], `fallback${at}`, size);
+      const face = fallbackFaces[at];
+      if (face) font = fontOf(face, `fallback${at}`, size);
     }
     const last = runs[runs.length - 1];
     if (last?.font === font) last.text += char;
