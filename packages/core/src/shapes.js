@@ -216,7 +216,8 @@ export function assetImage(store, assetId, onReady) {
 
 // ---- rendering -------------------------------------------------------------
 
-const dashFor = (dash, w) =>
+// on/off lengths for a line style at stroke width w; null draws unbroken
+export const dashFor = (dash, w) =>
   dash === 'dashed' ? [w * 3.2, w * 2.6] : dash === 'dotted' ? [0.01, w * 2.5] : null
 
 function strokeStyled(ctx, dash, w) {

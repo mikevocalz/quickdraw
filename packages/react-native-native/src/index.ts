@@ -2,6 +2,7 @@ export { QuickDrawNativeCanvas } from './QuickDrawNativeCanvas';
 export type { QuickDrawNativeCanvasProps } from './QuickDrawNativeCanvas';
 export {
   createQuickDrawNativeStore,
+  type QuickDrawGrid,
   type QuickDrawNativeOptions,
   type QuickDrawNativeState,
   type QuickDrawNativeStore,
@@ -20,3 +21,4 @@ export {
   type SpatialStylusSample,
   type SpatialVector3,
 } from './spatial';
+export { inkColor, inkSample, type StrokeGeometry } from './scene';

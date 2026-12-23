@@ -102,4 +102,4 @@ Keep the tool model and command registry in QuickDraw. Tron components render co
 
 ## Current implementation status
 
-The initial native package is a foundation: Skia freehand ink/highlighter, basic Zustand store/history operations and a device-neutral spatial stylus sample contract. It does **not** yet implement the full control matrix above. Do not mark the native editor complete or merge it as parity-complete until the release gates are satisfied.
+The initial native package is a foundation: Skia freehand ink/highlighter matching the web renderer, paper backdrops, light/dark themes, basic Zustand store/history operations and a device-neutral spatial stylus sample contract. `examples/native-board` binds those commands, and only those, to Tron `ToolRail`, `IconButton`, `MenuButton` and `AlertDialog`. It has been checked in a web build only, not on iOS or Android. It does **not** yet implement the full control matrix above. Do not mark the native editor complete or merge it as parity-complete until the release gates are satisfied.

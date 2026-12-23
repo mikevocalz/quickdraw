@@ -19,7 +19,6 @@ jobs:
       - run: npm test
       - run: npm run typecheck
 
-
   native-canvas:
     runs-on: ubuntu-latest
     steps:
@@ -29,12 +28,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Install native peer types for package verification
-        run: >-
-          npm install --no-save --package-lock=false --legacy-peer-deps --ignore-scripts
-          react-native@0.81.0
-          react-native-gesture-handler@2.20.0
-          react-native-reanimated@3.17.5
-          @shopify/react-native-skia@2.0.0
       - run: npm run typecheck --workspace=@quickdrawjs/react-native-native
       - run: npm run test --workspace=@quickdrawjs/react-native-native
+
+  native-board-example:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/native-board
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: examples/native-board/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run export:web

@@ -7,9 +7,11 @@ export { Store, newId, isDiffEmpty, invertDiff, composeDiff, packDiff, unpackDif
 export { buildUI } from './ui.js'
 export {
   themeOf, THEMES, COLOR_IDS, SIZE_IDS, DASH_IDS, FILL_IDS, GEO_IDS, GRID_IDS,
-  SIZES, INK_SIZES, FONT_SIZES, FONTS,
+  SIZES, INK_SIZES, FONT_SIZES, FONTS, HIGHLIGHT_ALPHA, HIGHLIGHT_SCALE,
+  GRID_STEP, GRID_MAJOR,
 } from './palette.js'
-export { pageBounds, localBounds, drawShape, hitShape } from './shapes.js'
+export { pageBounds, localBounds, drawShape, hitShape, dashFor } from './shapes.js'
+export { traceSmooth } from './geometry.js'
 export { strokeOutline, inkOptions } from './freehand.js'
 
 import { Editor } from './editor.js'

@@ -12,10 +12,10 @@ ArtCraft is a creative-workflow reference, not a runtime dependency. Application
 
 ```sh
 npm install @quickdrawjs/react-native-native zustand
-npm install @shopify/react-native-skia react-native-gesture-handler
+npm install @shopify/react-native-skia react-native-gesture-handler react-native-reanimated react-native-worklets
 ```
 
-Configure Skia and Gesture Handler as required by their platform setup guides.
+Configure Skia, Gesture Handler and Reanimated as required by their platform setup guides.
 
 ## Basic use
 
@@ -36,6 +36,14 @@ The current package supplies a drawing surface and store foundation, not the com
 No React useState is used. Zustand owns render-affecting editor state; refs are reserved for gesture/resource lifetimes.
 
 See [Native editor parity and Tron UI contract](../../docs/NATIVE_EDITOR_PARITY.md) for the complete control inventory, architecture boundaries and release gates. The initial native canvas is explicitly not feature-parity complete.
+
+## Paper, ink and samples
+
+The canvas draws QuickDraw's paper with one of the web board's backdrops: `none`, `lines` (default), `ruled`, `dots`, `crosses` or `iso`. Set it with the `grid` option or `setGrid`. Pass `background={false}` to lay ink over your own view.
+
+Pen, highlighter, line styles and stacking follow the web renderer: highlighter lies under ink, multiplies into light paper and lightens dark paper. The stroke in progress is drawn from the record it will commit, so it does not change shape when the pen lifts. Strokes from a spatial stylus preview the same way.
+
+`inkSample(width, height, { size, tool })` returns the path of a short stroke made by the same engine, and `inkColor(color, theme)` resolves a named color. Use them to draw tool, size and color controls that match the board. [examples/native-board](../../examples/native-board) does this with NYC Tron UI.
 
 ## Sharing the document with Viro
 
@@ -70,7 +78,7 @@ Tracking loss and leaving the surface cancel the current stroke and block re-ent
 
 ## Current scope
 
-- Native Skia rendering; no WebView.
+- Native Skia rendering with paper, backdrops and light/dark themes; no WebView.
 - Pressure-sensitive freehand records in the existing QuickDraw snapshot/diff format.
 - Zustand store with one-gesture undo/redo, clear, erase-by-record-id, snapshot load and diff apply.
 - Spatial stylus input contract for Muse and MX Ink adapters.

@@ -103,6 +103,16 @@ export const GEO_IDS: GeoId[]
 export const GRID_IDS: GridId[]
 export const THEMES: Record<ThemeId, Theme>
 export const SIZES: Record<SizeId, number>
+/** Nominal widths of the pencil's pressure ink. */
+export const INK_SIZES: Record<SizeId, number>
+/** Highlighter opacity, multiplied with the shape's own `opacity`. */
+export const HIGHLIGHT_ALPHA: number
+/** Highlighter band width as a multiple of `SIZES`. */
+export const HIGHLIGHT_SCALE: number
+/** Backdrop spacing in page px at zoom 1. */
+export const GRID_STEP: number
+/** Every Nth backdrop mark is emphasized. */
+export const GRID_MAJOR: number
 export const FONT_SIZES: Record<SizeId, number>
 export const FONTS: Record<FontId, string>
 
@@ -149,6 +159,20 @@ export function drawShape(
 ): void
 /** Point hit-test in page space. */
 export function hitShape(shape: ShapeRecord, px: number, py: number, tol: number, store: Store): boolean
+
+/** On/off lengths for a line style at stroke width `w`; null draws unbroken. */
+export function dashFor(dash: DashId | undefined, w: number): [number, number] | null
+/** Trace flat [x, y, ...] points as midpoint quadratics into any path-like sink. */
+export function traceSmooth(
+  sink: {
+    moveTo(x: number, y: number): void
+    lineTo(x: number, y: number): void
+    quadraticCurveTo(cx: number, cy: number, x: number, y: number): void
+    closePath(): void
+  },
+  pts: number[],
+  closed?: boolean
+): void
 
 /** The ink's stroke options (perfect-freehand's). */
 export interface StrokeOptions {

@@ -1,9 +1,11 @@
-import { Store, newId } from '@quickdrawjs/core';
+import { GRID_IDS, Store, newId, type Diff, type GridId, type Snapshot } from '@quickdrawjs/core';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 export type QuickDrawTool = 'draw' | 'highlight';
 export type QuickDrawSize = 's' | 'm' | 'l' | 'xl';
 export type QuickDrawTheme = 'light' | 'dark';
+/** What the paper is printed with. The same ids as the web board. */
+export type QuickDrawGrid = GridId;
 export type QuickDrawPointerType = 'touch' | 'stylus';
 
 export interface StrokePoint {
@@ -46,7 +48,9 @@ export interface QuickDrawNativeOptions {
   theme?: QuickDrawTheme;
   color?: string;
   size?: QuickDrawSize;
-  snapshot?: unknown;
+  /** Paper backdrop. Defaults to 'lines', like the web board. */
+  grid?: QuickDrawGrid;
+  snapshot?: Snapshot;
 }
 
 export interface QuickDrawNativeState {
@@ -57,6 +61,7 @@ export interface QuickDrawNativeState {
   color: string;
   size: QuickDrawSize;
   theme: QuickDrawTheme;
+  grid: QuickDrawGrid;
   canUndo: boolean;
   canRedo: boolean;
   beginStroke(point: StrokePoint, pointerType?: QuickDrawPointerType): string | null;
@@ -67,13 +72,14 @@ export interface QuickDrawNativeState {
   redo(): void;
   clear(): void;
   erase(ids: string[]): void;
-  loadSnapshot(snapshot: unknown): void;
-  applyDiff(diff: unknown): void;
-  getSnapshot(): unknown;
+  loadSnapshot(snapshot: Snapshot): void;
+  applyDiff(diff: Diff): void;
+  getSnapshot(): Snapshot;
   setTool(tool: QuickDrawTool): void;
   setColor(color: string): void;
   setSize(size: QuickDrawSize): void;
   setTheme(theme: QuickDrawTheme): void;
+  setGrid(grid: QuickDrawGrid): void;
   dispose(): void;
 }
 
@@ -82,6 +88,37 @@ export type QuickDrawNativeStore = StoreApi<QuickDrawNativeState>;
 const clampPressure = (value: number): number =>
   Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0.5;
 const roundHundredth = (value: number): number => Math.round(value * 100) / 100;
+
+/**
+ * The document record a gesture commits. The canvas previews the active stroke
+ * through the same record, so lifting the pen changes nothing on screen.
+ */
+export function strokeRecord(active: ActiveStroke, z = 0): QuickDrawShapeRecord {
+  const first = active.points[0];
+  return {
+    id: active.id,
+    typeName: 'shape',
+    type: active.type,
+    x: roundHundredth(first.x),
+    y: roundHundredth(first.y),
+    rot: 0,
+    z,
+    props: {
+      pts: active.points.flatMap((point) => [
+        roundHundredth(point.x - first.x),
+        roundHundredth(point.y - first.y),
+        roundHundredth(clampPressure(point.pressure)),
+      ]),
+      color: active.color,
+      size: active.size,
+      dash: 'draw',
+      done: true,
+      ...(active.pointerType === 'stylus' ? { isPen: true } : {}),
+      // Renderers apply HIGHLIGHT_ALPHA themselves; this is the user's opacity.
+      opacity: 1,
+    },
+  };
+}
 
 /**
  * One Zustand store and one QuickDraw document per board.
@@ -109,6 +146,7 @@ export function createQuickDrawNativeStore(options: QuickDrawNativeOptions = {})
       color: options.color ?? 'blue',
       size: options.size ?? 'm',
       theme: options.theme ?? 'light',
+      grid: options.grid ?? 'lines',
       canUndo: document.canUndo,
       canRedo: document.canRedo,
 
@@ -144,31 +182,8 @@ export function createQuickDrawNativeStore(options: QuickDrawNativeOptions = {})
 
       finishStroke() {
         const active = get().activeStroke;
-        if (!active || active.points.length === 0) return null;
-        const first = active.points[0];
-        const pts = active.points.flatMap((point) => [
-          roundHundredth(point.x - first.x),
-          roundHundredth(point.y - first.y),
-          roundHundredth(clampPressure(point.pressure)),
-        ]);
-        const shape: QuickDrawShapeRecord = {
-          id: active.id,
-          typeName: 'shape',
-          type: active.type,
-          x: roundHundredth(first.x),
-          y: roundHundredth(first.y),
-          rot: 0,
-          z: document.maxZ() + 1,
-          props: {
-            pts,
-            color: active.color,
-            size: active.size,
-            dash: 'draw',
-            done: true,
-            ...(active.pointerType === 'stylus' ? { isPen: true } : {}),
-            opacity: active.type === 'highlight' ? 0.32 : 1,
-          },
-        };
+        if (!active) return null;
+        const shape = strokeRecord(active, document.maxZ() + 1);
         document.put(shape);
         document.endBatch();
         set({ activeStroke: null });
@@ -219,6 +234,9 @@ export function createQuickDrawNativeStore(options: QuickDrawNativeOptions = {})
       },
       setTheme(theme) {
         set({ theme });
+      },
+      setGrid(grid) {
+        if (GRID_IDS.includes(grid)) set({ grid });
       },
       dispose() {
         get().cancelStroke();
