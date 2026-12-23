@@ -41,6 +41,8 @@ export interface ActiveStroke {
 }
 
 export interface QuickDrawNativeOptions {
+  /** Share the same document with a Viro QuickDrawBoardSession or another surface. */
+  document?: InstanceType<typeof Store>;
   theme?: QuickDrawTheme;
   color?: string;
   size?: QuickDrawSize;
@@ -88,7 +90,7 @@ const roundHundredth = (value: number): number => Math.round(value * 100) / 100;
  * to committed revisions, not every in-progress sample.
  */
 export function createQuickDrawNativeStore(options: QuickDrawNativeOptions = {}): QuickDrawNativeStore {
-  const document = new Store();
+  const document = options.document ?? new Store();
   if (options.snapshot) document.loadSnapshot(options.snapshot, 'remote');
 
   return createStore<QuickDrawNativeState>((set, get) => {

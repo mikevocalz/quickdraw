@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Store } from '@quickdrawjs/core';
 import { createQuickDrawNativeStore } from '../src/store';
 
 describe('QuickDraw native Zustand document store', () => {
@@ -29,6 +30,16 @@ describe('QuickDraw native Zustand document store', () => {
     store.getState().cancelStroke();
     expect(store.getState().document.shapes()).toHaveLength(0);
     expect(store.getState().canUndo).toBe(false);
+    store.getState().dispose();
+  });
+
+  it('can share its document with a Viro QuickDrawBoardSession', () => {
+    const document = new Store();
+    const store = createQuickDrawNativeStore({ document });
+    expect(store.getState().document).toBe(document);
+    store.getState().beginStroke({ x: 10, y: 20, pressure: 0.7 }, 'stylus');
+    store.getState().finishStroke();
+    expect(document.shapes()).toHaveLength(1);
     store.getState().dispose();
   });
 

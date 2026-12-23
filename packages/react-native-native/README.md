@@ -35,6 +35,22 @@ export function HomeworkBoard() {
 
 The toolbar is intentionally not bundled. Use the host app's Tron UI components and call Zustand actions on the same store. No React useState is used. Zustand owns tool, color, size, theme, active gesture, and document-facing UI state. The canvas subscribes to committed document revisions, not every active stylus sample.
 
+## Sharing the document with Viro
+
+Pass an existing QuickDraw Store when creating the native canvas store. Viro's QuickDrawBoardSession accepts that same Store, so the 2D Skia canvas and the spatial Viro board edit one document and share undo history/snapshots — no second document and no WebView bridge.
+
+~~~ts
+import { Store } from '@quickdrawjs/core';
+import { createQuickDrawNativeStore } from '@quickdrawjs/react-native-native';
+import { createQuickDrawBoardSession } from '@viro-external/ui';
+
+const document = new Store();
+const board = createQuickDrawNativeStore({ document });
+const viroSession = createQuickDrawBoardSession({ store: document });
+~~~
+
+Mount QuickDrawNativeCanvas with board in the native 2D view and QuickDrawNativeBoard with viroSession in the Viro scene. Dispose the canvas store wrapper and Viro session when the owning document closes; the shared Store remains the single source of truth until then.
+
 ## Spatial stylus input
 
 Viro adapters can project a device sample onto a drawing surface and feed the same document store:
