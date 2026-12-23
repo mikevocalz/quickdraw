@@ -1,0 +1,27 @@
+@import 'tailwindcss';
+@import 'uniwind';
+@source './node_modules/@nyc-tron/ui/dist/components';
+
+/* QuickDraw's paper and ink, given to Tron as semantic tokens. Surfaces and
+   text match packages/core/src/quickdraw.css. */
+@theme { --radius-control: 10px; --radius-card: 18px; }
+@layer theme {
+  :root {
+    @variant light {
+      --color-primary: #211d14; --color-on-primary: #fbf9f4;
+      --color-surface: #fbf9f4; --color-surface-raised: #ffffff; --color-surface-sunken: #f1eee6;
+      --color-text: #2b2820; --color-text-muted: #6a6457;
+      --color-border: #d9d5ca; --color-focus: #2f80ec;
+      --color-accent: #2f80ec; --color-info: #2f6fed; --color-success: #097a57;
+      --color-danger: #c92a2a; --color-on-danger: #ffffff;
+    }
+    @variant dark {
+      --color-primary: #f4f1ea; --color-on-primary: #211d14;
+      --color-surface: #191713; --color-surface-raised: #26231c; --color-surface-sunken: #322e25;
+      --color-text: #ece8df; --color-text-muted: #b0a999;
+      --color-border: #464136; --color-focus: #4f96f6;
+      --color-accent: #4f96f6; --color-info: #6285f5; --color-success: #12a67c;
+      --color-danger: #f87777; --color-on-danger: #2a0d0d;
+    }
+  }
+}

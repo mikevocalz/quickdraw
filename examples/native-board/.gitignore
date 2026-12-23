@@ -1,0 +1,7 @@
+node_modules/
+.expo/
+dist/
+ios/
+android/
+public/canvaskit.wasm
+expo-env.d.ts
