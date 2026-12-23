@@ -151,7 +151,7 @@ export function pageBounds(shape: ShapeRecord): Bounds
 export function drawShape(
   ctx: CanvasRenderingContext2D,
   shape: ShapeRecord,
-  opts: { theme: Theme; store: Store; zoom?: number; ghost?: boolean; onAssetLoad?: () => void }
+  opts: DrawOptions
 ): void
 /** Point hit-test in page space. */
 export function hitShape(shape: ShapeRecord, px: number, py: number, tol: number, store: Store): boolean
@@ -379,6 +379,8 @@ export class Editor {
   _cancelSession(): void
   _flushPendingFit(): void
   _renderOverlay(ctx: CanvasRenderingContext2D, dpr: number): void
+  _drawShapes(ctx: CanvasRenderingContext2D, vis: Bounds, view: DrawView): void
+  _drawOptions(s: ShapeRecord, zoom: number, hideEditing: boolean): DrawOptions
   _exportPlan(opts?: { scale?: number; margin?: number; ids?: Set<string> | null; bounds?: Bounds | null }): ExportPlan | null
   _paintExport(ctx: CanvasRenderingContext2D, plan: ExportPlan, background: boolean): void
   _pasteShapes(payload: SelectionPayload): void
@@ -392,6 +394,19 @@ export class Editor {
   _wheel(e: any): void
   _keyDown(e: any): void
   _keyUp(e: any): void
+}
+
+export interface DrawView { zoom: number; dpr: number; hideEditing: boolean }
+
+export interface DrawOptions {
+  theme: Theme
+  store: Store
+  zoom?: number
+  /** Being erased: drawn faint. */
+  ghost?: boolean
+  /** The text a field is standing in for. */
+  hideText?: 'text' | 'label' | null
+  onAssetLoad?: () => void
 }
 
 export interface TextFieldHandle { focus(): void; select(): void; remove(): void; style?: any }

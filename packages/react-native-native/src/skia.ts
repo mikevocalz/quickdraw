@@ -2,8 +2,8 @@ import {
   BlendMode, BlurStyle, ClipOp, FilterMode, FontStyle, ImageFormat, MipmapMode, PaintStyle, Skia,
   FontHinting, StrokeCap, StrokeJoin, TileMode,
   type SkCanvas, type SkColor, type SkFont, type SkImage, type SkPath, type SkPicture, type SkShader, type SkTypeface,
-} from '@shopify/react-native-skia';
-import { FONTS, setPlatform, type FontId } from '@quickdrawjs/core';
+} from 'react-native-skia';
+import { FONTS, setPlatform, type Bounds, type FontId } from '@quickdrawjs/core';
 import { setBackend } from './NativeEditor';
 
 // Core draws every shape through a CanvasRenderingContext2D. This is the part
@@ -153,10 +153,12 @@ export const fontFamilyOf = (id: FontId): string | undefined => families[id];
  * Fonts you do not register use the closest system face.
  */
 export function registerQuickDrawFont(id: FontId, { data }: QuickDrawFont, family?: string): void {
-  const face = Skia.Typeface.MakeFreeTypeFaceFromData(
-    Skia.Data.fromBytes(data instanceof Uint8Array ? data : new Uint8Array(data)),
-  );
-  if (!face) throw new Error(`QuickDraw could not read the font for "${id}". It must be TTF or OTF.`);
+  let face: SkTypeface;
+  try {
+    face = Skia.Typeface.MakeFromData(Skia.Data.fromBytes(data instanceof Uint8Array ? data : new Uint8Array(data)));
+  } catch (cause) {
+    throw new Error(`QuickDraw could not read the font for "${id}". It must be TTF or OTF.`, { cause });
+  }
   typefaces.set(id, face);
   fonts.clear();
   if (family) families[id] = family;
@@ -212,7 +214,8 @@ export class SkiaContext2D {
   shadowBlur = initial.shadowBlur;
   shadowOffsetY = initial.shadowOffsetY;
 
-  constructor(private readonly canvas: SkCanvas) {
+  /** `outerScale` is what the canvas will later be scaled by, for sizes kept in device pixels. */
+  constructor(private readonly canvas: SkCanvas, private readonly outerScale = 1) {
     this.paint.setAntiAlias(true);
   }
 
@@ -278,7 +281,7 @@ export class SkiaContext2D {
   private drawPath(path: SkPath, style: Style, stroked: boolean) {
     if (this.shadowBlur > 0 && this.shadowColor !== 'transparent') {
       // A 2d context sizes shadows in device pixels, whatever the transform.
-      const unit = Math.hypot(this.matrix[0], this.matrix[1]) || 1;
+      const unit = Math.hypot(this.matrix[0], this.matrix[1]) * this.outerScale || 1;
       const shadow = this.prepare(this.shadowColor, stroked);
       shadow.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, this.shadowBlur / 2 / unit, true));
       this.canvas.save();
@@ -328,11 +331,13 @@ export class SkiaContext2D {
       FilterMode.Linear, MipmapMode.None, this.prepare('#000', false),
     );
   }
+  /** Not in the 2d API: replay shapes recorded by `recordShapes`. */
+  drawPicture(picture: SkPicture) { this.canvas.drawPicture(picture); }
   createPattern(tile: SkiaTile): Pattern { return { shader: tile.shader() }; }
 }
 
 type Paint2D = (ctx: CanvasRenderingContext2D) => void;
-const as2D = (canvas: SkCanvas) => new SkiaContext2D(canvas) as unknown as CanvasRenderingContext2D;
+const as2D = (canvas: SkCanvas, scale?: number) => new SkiaContext2D(canvas, scale) as unknown as CanvasRenderingContext2D;
 
 /** A small recorded surface, for repeating patterns. */
 class SkiaTile {
@@ -359,34 +364,47 @@ function record(width: number, height: number, pixelRatio: number, draw: Paint2D
   return recorder.finishRecordingAsPicture();
 }
 
+function recordShapes(bounds: Bounds, scale: number, draw: Paint2D): SkPicture {
+  const recorder = Skia.PictureRecorder();
+  draw(as2D(recorder.beginRecording(Skia.XYWHRect(bounds.x, bounds.y, bounds.w, bounds.h)), scale));
+  return recorder.finishRecordingAsPicture();
+}
+const drawPicture = (ctx: CanvasRenderingContext2D, picture: unknown) =>
+  (ctx as unknown as SkiaContext2D).drawPicture(picture as SkPicture);
+
 export const EMPTY_PICTURE = record(1, 1, 1, () => {});
 
-const decode = (src: string) => Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(src.slice(src.indexOf(',') + 1)));
+/** Throws when the data is not an image Skia can read. */
+const decode = (src: string) => Skia.Image.MakeFromEncoded(Skia.Data.fromBase64(src.slice(src.indexOf(',') + 1)));
 
-function rasterize(width: number, height: number, format: 'png' | 'jpeg', draw: Paint2D): string {
-  const surface = Skia.Surface.MakeOffscreen(width, height);
-  if (!surface) throw new Error(`Skia could not make a ${width} by ${height} surface.`);
+async function rasterize(width: number, height: number, format: 'png' | 'jpeg', draw: Paint2D): Promise<string> {
+  // In memory, not on the GPU: a long board can exceed the largest texture.
+  const surface = Skia.Surface.MakeRaster(width, height);
   draw(as2D(surface.getCanvas()));
   surface.flush();
   const image = surface.makeImageSnapshot();
   return format === 'png'
-    ? `data:image/png;base64,${image.encodeToBase64(ImageFormat.PNG, 100)}`
-    : `data:image/jpeg;base64,${image.encodeToBase64(ImageFormat.JPEG, 85)}`;
+    ? `data:image/png;base64,${await image.encodeToBase64(ImageFormat.PNG, 100)}`
+    : `data:image/jpeg;base64,${await image.encodeToBase64(ImageFormat.JPEG, 85)}`;
 }
 
 /** Images live in the document, so cap them as the web board does. */
 const MAX_IMAGE = 2048;
 
-function importImage(src: string) {
-  const image = decode(src);
-  if (!image) throw new Error('This image format is not supported.');
+async function importImage(src: string) {
+  let image: SkImage;
+  try {
+    image = decode(src);
+  } catch (cause) {
+    throw new Error('This image format is not supported.', { cause });
+  }
   const [width, height] = [image.width(), image.height()];
   const k = Math.min(1, MAX_IMAGE / Math.max(width, height));
   if (k === 1) return { src, w: width, h: height };
   const [w, h] = [Math.round(width * k), Math.round(height * k)];
   const opaque = src.startsWith('data:image/jpeg');
   return {
-    src: rasterize(w, h, opaque ? 'jpeg' : 'png', (ctx) => ctx.drawImage(image as unknown as CanvasImageSource, 0, 0, w, h)),
+    src: await rasterize(w, h, opaque ? 'jpeg' : 'png', (ctx) => ctx.drawImage(image as unknown as CanvasImageSource, 0, 0, w, h)),
     w, h,
   };
 }
@@ -396,9 +414,13 @@ setPlatform({
   createCanvas: (width, height) => new SkiaTile(width, height),
   createMeasurer: () => new SkiaTile(1, 1).getContext(),
   loadImage(src, onReady) {
-    const image = decode(src);
-    if (image) onReady();
-    return image;
+    try {
+      const image = decode(src);
+      onReady();
+      return image;
+    } catch {
+      return null; // Core keeps drawing the placeholder.
+    }
   },
 });
-setBackend({ record, rasterize, importImage });
+setBackend({ record, recordShapes, drawPicture, rasterize, importImage });

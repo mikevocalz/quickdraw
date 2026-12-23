@@ -21,7 +21,7 @@ const papers: { id: GridId; label: string }[] = [
 
 async function exportBoard(how: 'save' | 'copy', { background = true, selection = false } = {}) {
   const { editor } = board.getState();
-  const png = editor.exportPng({ background, ids: selection ? new Set(editor.selection) : null });
+  const png = await editor.exportPng({ background, ids: selection ? new Set(editor.selection) : null });
   if (!png) return;
   if (how === 'copy') await copyImage(png);
   else await saveImage(png, `quickdraw-${new Date().toISOString().slice(0, 19).replaceAll(':', '.')}.png`);

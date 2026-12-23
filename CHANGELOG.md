@@ -6,7 +6,7 @@ versioned in lockstep.
 
 ## Unreleased
 
-Versioned `0.4.0-native.4` until it is released. The published `0.3.0` has the
+Versioned `0.4.0-native.5` until it is released. The published `0.3.0` has the
 same number as this branch used to, but not the host seam the native package
 needs, so the four packages now move together and ask for each other exactly.
 
@@ -15,8 +15,8 @@ needs, so the four packages now move together and ask for each other exactly.
 - Holding an arrow key moves the selection as one undo step.
 - ⌘Z in the middle of a drag ends the drag first, so the undo takes back all
   of it.
-- `@quickdrawjs/react-native-native`: every web tool on native Skia, from the
-  same editor. Core gains a host seam for it (`setPlatform`, `STYLE_TYPES`,
+- `@quickdrawjs/react-native-native`: every web tool on React Native Skia 3, from
+  the same editor. Core gains a host seam for it (`setPlatform`, `STYLE_TYPES`,
   `SHORTCUTS`, `selectionPayload`, `placeImage`, `textFieldLayout`).
 - Fixed: a spatial pen erases with the eraser selected; it used to draw ink.
 - `NativeEditor` emits `gesturestart` and `gestureend`, so a host can group what

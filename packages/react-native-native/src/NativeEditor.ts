@@ -1,14 +1,19 @@
 import {
-  Editor, type Bounds, type EditorOptions, type SelectionPayload, type TextFieldHandle, type TextFieldLayout,
+  Editor, type Bounds, type DrawView, type EditorOptions, type SelectionPayload, type ShapeRecord,
+  type TextFieldHandle, type TextFieldLayout,
 } from '@quickdrawjs/core';
+import { ShapeCache } from './ShapeCache';
 import type { QuickDrawShapeRecord } from './store';
 
 /** What the editor needs from a renderer. `./skia` provides it. */
 export interface Backend {
   record(width: number, height: number, pixelRatio: number, draw: (ctx: CanvasRenderingContext2D) => void): unknown;
-  /** Returns a data URL. */
-  rasterize(width: number, height: number, format: 'png' | 'jpeg', draw: (ctx: CanvasRenderingContext2D) => void): string;
-  importImage(dataUrl: string): { src: string; w: number; h: number };
+  /** Record shapes in page space. `scale` is the zoom they will be drawn at. */
+  recordShapes(bounds: Bounds, scale: number, draw: (ctx: CanvasRenderingContext2D) => void): unknown;
+  drawPicture(ctx: CanvasRenderingContext2D, picture: unknown): void;
+  /** Resolves to a data URL. */
+  rasterize(width: number, height: number, format: 'png' | 'jpeg', draw: (ctx: CanvasRenderingContext2D) => void): Promise<string>;
+  importImage(dataUrl: string): Promise<{ src: string; w: number; h: number }>;
 }
 let backend: Backend | null = null;
 export function setBackend(next: Backend): void { backend = next; }
@@ -59,6 +64,9 @@ export interface NativeEditor {
   liveShape: QuickDrawShapeRecord | null;
   /** Pointers on the board, so a gesture spans the first landing to the last lift. */
   touching: Set<number>;
+  cache: ShapeCache;
+  sorted: ShapeRecord[] | null;
+  stopWatching: () => void;
   lastClick: { x: number; y: number; t: number } | null;
   field: { value: string; onInput: (next: string) => void } | null;
   options: NativeEditorOptions;
@@ -85,11 +93,14 @@ export class NativeEditor extends Editor {
     this.shiftHeld = false;
     this.liveShape = null;
     this.touching = new Set();
+    this.cache = new ShapeCache();
+    this.sorted = null;
+    this.stopWatching = this.store.listen(() => { this.sorted = null; });
     this.lastClick = null;
     this.field = null;
     this.handleReach = TOUCH_REACH;
   }
-  override _unmount() {}
+  override _unmount() { this.stopWatching(); }
   override _crossfadeTheme() {}
   override _syncCursor() {}
   override viewSize() { return { w: this.view.w || 1, h: this.view.h || 1 }; }
@@ -187,7 +198,7 @@ export class NativeEditor extends Editor {
     const { clipboard } = this.options;
     if (!clipboard) return;
     const image = await clipboard.getImageAsync?.();
-    if (image) { this.addImage(image); return; }
+    if (image) { await this.addImage(image); return; }
     let payload: SelectionPayload;
     try {
       payload = JSON.parse(await clipboard.getStringAsync());
@@ -196,21 +207,32 @@ export class NativeEditor extends Editor {
     }
     if (payload?.quickdraw && Array.isArray(payload.shapes)) this._pasteShapes(payload);
   }
-  addImage(dataUrl: string, at?: { x: number; y: number }): string {
+  /** Resolves to the new shape's id; rejects when the data is not a readable image. */
+  async addImage(dataUrl: string, at?: { x: number; y: number }): Promise<string> {
     if (!backend) throw new Error('No renderer is installed.');
-    return this.placeImage(backend.importImage(dataUrl), at);
+    return this.placeImage(await backend.importImage(dataUrl), at);
   }
   override async pickImage() {
     const images = await this.options.pickImages?.() ?? [];
     if (!images.length) return;
+    const ids: string[] = [];
+    for (const image of images) ids.push(await this.addImage(image));
     this.setTool('select');
-    this.setSelection(images.map((image) => this.addImage(image)));
+    this.setSelection(ids);
   }
 
   // ---- drawing ---------------------------------------------------------------
+  override refreshFonts() {
+    this.cache.clear();
+    super.refreshFonts();
+  }
+  override _drawShapes(ctx: CanvasRenderingContext2D, vis: Bounds, view: DrawView) {
+    if (backend) this.cache.draw(this, backend, ctx, vis, view);
+  }
   /** A stroke fed from outside the pointer pipeline draws with the rest. */
   override shapesSorted() {
-    const shapes = super.shapesSorted();
+    // Panning asks for this every frame, and the order only changes with the document.
+    const shapes = this.sorted ??= super.shapesSorted();
     if (!this.liveShape) return shapes;
     const firstInk = shapes.findIndex((shape) => shape.type !== 'highlight');
     const at = this.liveShape.type === 'highlight' && firstInk >= 0 ? firstInk : shapes.length;
@@ -227,7 +249,7 @@ export class NativeEditor extends Editor {
       backend.record(w, h, dpr, (ctx) => this._renderOverlay(ctx, dpr)));
   }
   /** A PNG data URL of the board or of `ids`; null when there is nothing to draw. */
-  exportPng({ background = true, ...opts }: { background?: boolean; scale?: number; margin?: number; ids?: Set<string> | null; bounds?: Bounds | null } = {}): string | null {
+  async exportPng({ background = true, ...opts }: { background?: boolean; scale?: number; margin?: number; ids?: Set<string> | null; bounds?: Bounds | null } = {}): Promise<string | null> {
     const plan = this._exportPlan(opts);
     if (!plan) return null;
     if (!backend) throw new Error('No renderer is installed.');

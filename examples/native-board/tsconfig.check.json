@@ -30,8 +30,8 @@
       "react-native-reanimated": [
         "./node_modules/react-native-reanimated"
       ],
-      "@shopify/react-native-skia": [
-        "./node_modules/@shopify/react-native-skia"
+      "react-native-skia": [
+        "./node_modules/react-native-skia"
       ]
     }
   }

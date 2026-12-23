@@ -1,6 +1,6 @@
 {
   "name": "@quickdrawjs/react",
-  "version": "0.4.0-native.4",
+  "version": "0.4.0-native.5",
   "description": "React component for Quickdraw — the MIT-licensed infinite-canvas whiteboard SDK.",
   "type": "module",
   "main": "./src/index.js",
@@ -30,7 +30,7 @@
     "excalidraw-alternative"
   ],
   "dependencies": {
-    "@quickdrawjs/core": "0.4.0-native.4"
+    "@quickdrawjs/core": "0.4.0-native.5"
   },
   "peerDependencies": {
     "react": ">=17"

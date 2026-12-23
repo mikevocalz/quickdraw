@@ -10,7 +10,7 @@ import {
   scaleShape, textLayout, noteLayout, geoLabelLayout, NOTE_W, sampleLinePts, resetTextLayouts,
 } from './shapes.js'
 import { platform } from './platform.js'
-import { boundsUnion, boundsExpand, boundsContain, clamp, rotWith } from './geometry.js'
+import { boundsUnion, boundsExpand, boundsContain, boundsIntersect, clamp, rotWith } from './geometry.js'
 
 const ZOOM_MIN = 0.05
 const ZOOM_MAX = 8
@@ -1722,19 +1722,26 @@ export class Editor {
     const vp = { x: -cam.x, y: -cam.y, w: w / cam.z, h: h / cam.z }
     const pad = 64 / cam.z
     const vis = boundsExpand(vp, pad)
-    for (const s of this.shapesSorted()) {
-      const pb = pageBounds(s)
-      if (pb.x + pb.w < vis.x || pb.x > vis.x + vis.w || pb.y + pb.h < vis.y || pb.y > vis.y + vis.h) continue
-      drawShape(ctx, s, {
-        theme: this.theme, store: this.store, zoom: cam.z,
-        ghost: this.session?.type === 'erasing' && this.session.hits.has(s.id),
-        // the floating textarea is the visible text while editing — but only on
-        // screen; capture/export have no DOM, so they keep the canvas text
-        hideText: hideEditing && this.editing?.id === s.id ? this.editing.field : null,
-        onAssetLoad: () => this.requestRender(),
-      })
-    }
+    this._drawShapes(ctx, vis, { zoom: cam.z, dpr, hideEditing })
     ctx.setTransform(1, 0, 0, 1, 0, 0)
+  }
+
+  // Draw what `vis` (page space) can show, in paint order, into a context
+  // already in page space.
+  _drawShapes(ctx, vis, { zoom, hideEditing }) {
+    for (const s of this.shapesSorted()) {
+      if (boundsIntersect(pageBounds(s), vis)) drawShape(ctx, s, this._drawOptions(s, zoom, hideEditing))
+    }
+  }
+  _drawOptions(s, zoom, hideEditing) {
+    return {
+      theme: this.theme, store: this.store, zoom,
+      ghost: this.session?.type === 'erasing' && this.session.hits.has(s.id),
+      // the floating textarea is the visible text while editing — but only on
+      // screen; capture/export have no DOM, so they keep the canvas text
+      hideText: hideEditing && this.editing?.id === s.id ? this.editing.field : null,
+      onAssetLoad: () => this.requestRender(),
+    }
   }
 
   // The lattice, drawn in device pixels so rules stay hairline-crisp at any
