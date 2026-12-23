@@ -57,6 +57,8 @@ export interface NativeEditor {
   /** Held on a hardware keyboard; touches do not report it. */
   shiftHeld: boolean;
   liveShape: QuickDrawShapeRecord | null;
+  /** Pointers on the board, so a gesture spans the first landing to the last lift. */
+  touching: Set<number>;
   lastClick: { x: number; y: number; t: number } | null;
   field: { value: string; onInput: (next: string) => void } | null;
   options: NativeEditorOptions;
@@ -82,6 +84,7 @@ export class NativeEditor extends Editor {
     this.paper = true;
     this.shiftHeld = false;
     this.liveShape = null;
+    this.touching = new Set();
     this.lastClick = null;
     this.field = null;
     this.handleReach = TOUCH_REACH;
@@ -108,6 +111,8 @@ export class NativeEditor extends Editor {
   }
   pointerDown(p: NativePointer) {
     this.handleReach = p.kind === 'mouse' ? 8 : TOUCH_REACH;
+    if (!this.touching.size) this.emit('gesturestart');
+    this.touching.add(p.id);
     this._pointerDown(this.toEvent(p, 'pointerdown'));
   }
   pointerMove(p: NativePointer) { this._pointerMove(this.toEvent(p, 'pointermove')); }
@@ -117,6 +122,8 @@ export class NativeEditor extends Editor {
     this._pointerUp(this.toEvent(p, cancelled ? 'pointercancel' : 'pointerup'));
     if (p.kind === 'mouse' && !cancelled) this.noteClick(p);
     const done = drawing && this.session === null ? this.store.get(drawing) : undefined;
+    // After the commit, so a host can group everything the gesture changed.
+    if (this.touching.delete(p.id) && !this.touching.size) this.emit('gestureend');
     return (done as QuickDrawShapeRecord | undefined) ?? null;
   }
   /** Core counts taps itself but leaves a mouse's to the browser's dblclick. */

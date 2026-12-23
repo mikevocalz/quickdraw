@@ -129,6 +129,6 @@ Tracking loss and leaving the surface cancel the current stroke and block re-ent
 
 - All eleven web tools, seven shapes, styles, selection handles, labels, images, camera, history and PNG export.
 - One finger draws, two fingers pan and zoom, a double tap edits text.
-- Spatial stylus input for Muse and MX Ink adapters, freehand only.
+- Spatial stylus input for Muse and MX Ink adapters: pen, highlighter and eraser.
 
 Checked in a browser build and by unit tests. It bundles for iOS and Android but has not been run on either, and stylus pressure has not been tried on hardware. Emoji and scripts your font lacks use system fonts and are drawn character by character, so joined emoji and connected scripts such as Arabic can come apart.

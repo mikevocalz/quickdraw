@@ -25,6 +25,23 @@ const tap = (x: number, y: number) => drag([x, y], [x, y]);
 
 beforeEach(() => open());
 
+describe('gesture events', () => {
+  it('span the first landing to the last lift, after the stroke is in the document', () => {
+    const seen: string[] = [];
+    const { editor } = state();
+    editor.on('gesturestart', () => seen.push(`start ${shapes().length}`));
+    editor.on('gestureend', () => seen.push(`end ${shapes().length}`));
+    drag([10, 10], [90, 60]);
+    expect(seen).toEqual(['start 0', 'end 1']);
+    editor.pointerDown({ id: 1, kind: 'touch', x: 10, y: 10 });
+    editor.pointerDown({ id: 2, kind: 'touch', x: 90, y: 90 });
+    editor.pointerUp({ id: 1, kind: 'touch', x: 10, y: 10 });
+    expect(seen).toHaveLength(3);
+    editor.pointerUp({ id: 2, kind: 'touch', x: 90, y: 90 });
+    expect(seen).toHaveLength(4);
+  });
+});
+
 describe('native editor tools', () => {
   it('returns the stroke a lift commits, and nothing for other tools', () => {
     const stroke = drag([10, 10], [90, 60]);

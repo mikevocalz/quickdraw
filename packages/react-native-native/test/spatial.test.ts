@@ -61,4 +61,53 @@ describe('QuickDraw spatial stylus input', () => {
     expect(store.getState().document.shapes()).toHaveLength(1);
     store.getState().dispose();
   });
+
+  describe('with the eraser selected', () => {
+    const at = (x: number, down = true): SpatialStylusSample => ({
+      tracked: true, position: [x, 20, 0], tipPressure: down ? 0.6 : 0, tipPressed: down,
+    });
+    const stroke = (input: ReturnType<typeof createQuickDrawSpatialInput>, from: number, to: number) => {
+      input.handle(at(from), project);
+      input.handle(at(to), project);
+      input.handle(at(to, false), project);
+    };
+    function openWithInk() {
+      const store = createQuickDrawNativeStore();
+      const input = createQuickDrawSpatialInput(store);
+      stroke(input, 100, 140);
+      stroke(input, 300, 340);
+      store.getState().setTool('eraser');
+      return { store, input, count: () => store.getState().document.shapes().length };
+    }
+
+    it('erases what the pen crosses, in one undo step, and adds no ink', () => {
+      const { store, input, count } = openWithInk();
+      stroke(input, 60, 400);
+      expect(count()).toBe(0);
+      expect(store.getState().activeStroke).toBeNull();
+      store.getState().undo();
+      expect(count()).toBe(2);
+      store.getState().dispose();
+    });
+
+    it('erases nothing when tracking is lost, and draws again with the pen tool', () => {
+      const { store, input, count } = openWithInk();
+      input.handle(at(100), project);
+      input.handle({ ...at(140), tracked: false, position: null }, project);
+      expect(count()).toBe(2);
+      input.handle(at(140, false), project);
+      store.getState().setTool('draw');
+      stroke(input, 500, 540);
+      expect(count()).toBe(3);
+      store.getState().dispose();
+    });
+
+    it('leaves a read-only board alone', () => {
+      const { store, input, count } = openWithInk();
+      store.getState().setReadonly(true);
+      stroke(input, 60, 400);
+      expect(count()).toBe(2);
+      store.getState().dispose();
+    });
+  });
 });

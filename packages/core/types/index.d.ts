@@ -255,6 +255,8 @@ export type EditorEvent =
   | 'theme' | 'grid' | 'edit' | 'scribbles' | 'penmode' | 'help'
   /** Native hosts only: a frame was recorded. */
   | 'frame'
+  /** Native hosts only: the first pointer landed, and the last one lifted. */
+  | 'gesturestart' | 'gestureend'
 
 /**
  * The editor: camera, tools, selection, input and rendering over a Store.
@@ -379,6 +381,9 @@ export class Editor {
   _exportPlan(opts?: { scale?: number; margin?: number; ids?: Set<string> | null }): ExportPlan | null
   _paintExport(ctx: CanvasRenderingContext2D, plan: ExportPlan, background: boolean): void
   _pasteShapes(payload: SelectionPayload): void
+  _beginErase(p: { x: number; y: number }): void
+  _extendErase(p: { x: number; y: number }): void
+  _endErase(): void
   _pointerDown(e: any): void
   _pointerMove(e: any): void
   _pointerUp(e: any): void

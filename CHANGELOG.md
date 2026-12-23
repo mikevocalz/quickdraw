@@ -6,6 +6,10 @@ versioned in lockstep.
 
 ## Unreleased
 
+Versioned `0.4.0-native.1` until it is released. The published `0.3.0` has the
+same number as this branch used to, but not the host seam the native package
+needs, so the four packages now move together and ask for each other exactly.
+
 - Undo never seems to do nothing: an edit that ends where it began (a drag
   back to the start, a style set to what it was) leaves no undo step.
 - Holding an arrow key moves the selection as one undo step.
@@ -14,6 +18,9 @@ versioned in lockstep.
 - `@quickdrawjs/react-native-native`: every web tool on native Skia, from the
   same editor. Core gains a host seam for it (`setPlatform`, `STYLE_TYPES`,
   `SHORTCUTS`, `selectionPayload`, `placeImage`, `textFieldLayout`).
+- Fixed: a spatial pen erases with the eraser selected; it used to draw ink.
+- `NativeEditor` emits `gesturestart` and `gestureend`, so a host can group what
+  one gesture changed.
 - Fixed: a shape's label sat high while it was typed, then jumped to the middle.
 
 ## 0.3.0 — 2026-10-12

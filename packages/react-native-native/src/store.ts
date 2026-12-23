@@ -91,6 +91,11 @@ export interface QuickDrawNativeState {
   textField: QuickDrawTextField | null;
   canUndo: boolean;
   canRedo: boolean;
+  /**
+   * Feed a stroke in board coordinates, for pens that never touch the screen.
+   * With the eraser selected it erases; every other tool draws ink. Returns the
+   * gesture's id, or null when none started.
+   */
   beginStroke(point: StrokePoint, pointerType?: QuickDrawPointerType): string | null;
   appendPoint(point: StrokePoint): void;
   finishStroke(): QuickDrawShapeRecord | null;
@@ -214,6 +219,9 @@ export function createQuickDrawNativeStore(options: QuickDrawNativeOptions = {})
       editor.on('edit', () => set(text())),
       editor.on('camera', () => set({ zoom: editor.camera.z, ...(editor.editing ? text() : {}) })),
     ];
+    // An erase begun by beginStroke. The editor can end it first (undo, a tool change).
+    let erasing = false;
+    const isErasing = () => erasing && editor.session?.type === 'erasing';
     const preview = (activeStroke: ActiveStroke | null) => {
       editor.liveShape = activeStroke && strokeRecord(activeStroke);
       editor.requestRender();
@@ -238,6 +246,12 @@ export function createQuickDrawNativeStore(options: QuickDrawNativeOptions = {})
       beginStroke(point, pointerType = 'touch') {
         if (get().activeStroke || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
         const id = newId();
+        if (editor.tool === 'eraser') {
+          if (editor.readonly || editor.session) return null;
+          editor._beginErase(point);
+          erasing = true;
+          return id;
+        }
         document.beginBatch();
         preview({
           id,
@@ -252,6 +266,10 @@ export function createQuickDrawNativeStore(options: QuickDrawNativeOptions = {})
       },
 
       appendPoint(point) {
+        if (isErasing()) {
+          if (Number.isFinite(point.x) && Number.isFinite(point.y)) editor._extendErase(point);
+          return;
+        }
         const active = get().activeStroke;
         if (!active || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
         const previous = active.points[active.points.length - 1];
@@ -260,6 +278,8 @@ export function createQuickDrawNativeStore(options: QuickDrawNativeOptions = {})
       },
 
       finishStroke() {
+        if (isErasing()) editor._endErase();
+        erasing = false;
         const active = get().activeStroke;
         if (!active) return null;
         const shape = strokeRecord(active, document.maxZ() + 1);
@@ -270,6 +290,8 @@ export function createQuickDrawNativeStore(options: QuickDrawNativeOptions = {})
       },
 
       cancelStroke() {
+        if (isErasing()) editor._cancelSession();
+        erasing = false;
         if (!get().activeStroke) return;
         document.endBatch();
         preview(null);

@@ -113,6 +113,6 @@ The native package runs core's `Editor` through a host seam (`packages/core/src/
 | Responsive | Checked at 320, 390, 844 and 1180 points wide. Foldable regions are not handled. |
 | Accessibility | Controls have names, roles and states from Tron. No screen reader pass yet, and board contents are not exposed. |
 | Device testing | None yet. Verified in a browser build; iOS and Android bundle. |
-| Spatial, Moyo and Yjs | Not started here. Spatial strokes still cover freehand only. |
+| Spatial, Moyo and Yjs | Not started here. Spatial strokes cover pen, highlighter and eraser only. |
 
 Do not mark the native editor complete until the release gates are satisfied.
