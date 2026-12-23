@@ -90,6 +90,12 @@ board.getState().editor.refreshFonts();
 
 The last argument is the name the same font is loaded under in React Native, so text looks alike while it is typed. The ids are `draw`, `sans`, `serif` and `mono`. CanvasKit has no system fonts, so a web build must register at least one.
 
+## Without a renderer
+
+`@quickdrawjs/react-native-native/store` is the board store alone, with no Skia
+or React Native import, so tests can drive the real editor in Node. It draws
+nothing, and `exportPng` throws, until the main entry is loaded.
+
 ## Ink samples
 
 `inkSample(width, height, { size, tool })` returns the path of a short stroke from the board's ink engine, and `inkColor(color, theme)` resolves a named color. Use them for controls that match the ink.

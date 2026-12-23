@@ -20,7 +20,7 @@ needs, so the four packages now move together and ask for each other exactly.
   `SHORTCUTS`, `selectionPayload`, `placeImage`, `textFieldLayout`).
 - Fixed: a spatial pen erases with the eraser selected; it used to draw ink.
 - `NativeEditor` emits `gesturestart` and `gestureend`, so a host can group what
-  one gesture changed.
+  one gesture changed, and `/store` opens a board without Skia, for tests.
 - Fixed: a shape's label sat high while it was typed, then jumped to the middle.
 
 ## 0.3.0 — 2026-10-12
