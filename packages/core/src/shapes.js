@@ -14,6 +14,7 @@ import {
   boundsIntersect, boundsContain,
 } from './geometry.js'
 import { strokeOutline, inkOptions } from './freehand.js'
+import { platform } from './platform.js'
 
 export const NOTE_W = 200
 const NOTE_PAD = 20
@@ -99,9 +100,7 @@ let layoutCache = new WeakMap() // text/note/geo-label props -> layout
 
 let measureCtx = null
 const measurer = () => {
-  if (!measureCtx) measureCtx = (typeof OffscreenCanvas !== 'undefined'
-    ? new OffscreenCanvas(1, 1)
-    : document.createElement('canvas')).getContext('2d')
+  if (!measureCtx) measureCtx = platform.createMeasurer()
   return measureCtx
 }
 
@@ -183,7 +182,7 @@ export function noteLayout(shape) {
   return l
 }
 
-function geoLabelLayout(shape) {
+export function geoLabelLayout(shape) {
   const p = shape.props
   if (!p.label) return null
   const key = p
@@ -206,16 +205,15 @@ export function assetImage(store, assetId, onReady) {
   if (e) return e.ready ? e.img : null
   const asset = store.asset(assetId)
   if (!asset) return null
-  const img = new Image()
-  e = { img, ready: false }
+  e = { img: null, ready: false }
   imgCache.set(assetId, e)
-  img.onload = () => { e.ready = true; onReady && onReady() }
-  img.src = asset.src
-  return null
+  e.img = platform.loadImage(asset.src, () => { e.ready = true; onReady && onReady() })
+  return e.ready ? e.img : null
 }
 
 // ---- rendering -------------------------------------------------------------
 
+// on/off lengths for a line style at stroke width w; null draws unbroken
 const dashFor = (dash, w) =>
   dash === 'dashed' ? [w * 3.2, w * 2.6] : dash === 'dotted' ? [0.01, w * 2.5] : null
 
@@ -248,7 +246,7 @@ function geoPath(shape) {
   const p = shape.props
   let path = geoPathCache.get(p)
   if (path) return path
-  path = new Path2D()
+  path = platform.createPath()
   if (p.dash === 'draw') {
     const { smooth, pts } = geoOutline(shape)
     if (smooth) traceSmooth(path, pts, true)
@@ -282,8 +280,7 @@ function hatchPattern(ctx, colorHex, themeId) {
   const key = colorHex + '|' + themeId
   let pat = patternCache.get(key)
   if (pat) return pat
-  const c = document.createElement('canvas')
-  c.width = c.height = 8
+  const c = platform.createCanvas(8, 8)
   const pctx = c.getContext('2d')
   pctx.strokeStyle = colorHex
   pctx.globalAlpha = 0.55
@@ -327,7 +324,7 @@ function drawPath(shape) {
     const hit = outlineCache.get(p)
     if (hit) return hit
   }
-  const path = new Path2D()
+  const path = platform.createPath()
   const outline = strokeOutline(p.pts, inkOptions(INK_SIZES[p.size], { isPen: !!p.isPen, done: !!p.done }))
   traceSmooth(path, outline, true)
   path.closePath()

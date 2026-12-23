@@ -2,7 +2,7 @@
   "name": "quickdraw-monorepo",
   "private": true,
   "version": "0.1.0",
-  "description": "Quickdraw \u2014 the MIT-licensed infinite-canvas whiteboard SDK. Monorepo root.",
+  "description": "Quickdraw — the MIT-licensed infinite-canvas whiteboard SDK. Monorepo root.",
   "type": "module",
   "workspaces": [
     "packages/*",
@@ -11,27 +11,32 @@
     "apps/*"
   ],
   "scripts": {
-    "test": "vitest run && npm run test --workspace=quickdraw-sync-example",
+    "test": "vitest run && npm run test --workspace=quickdraw-sync-example && npm run test --workspace=@quickdrawjs/react-native-native",
     "test:watch": "vitest",
     "build": "npm run build --workspace=@quickdrawjs/react-native",
     "dev": "npm run dev --workspace=quickdraw-react-demo",
     "dev:sync": "npm run dev --workspace=quickdraw-sync-example",
     "typecheck": "tsc -p tsconfig.json",
     "star-history": "node scripts/star-history.mjs",
-    "publish:all": "npm publish --workspace=@quickdrawjs/core --access public && npm publish --workspace=@quickdrawjs/react --access public && npm publish --workspace=@quickdrawjs/react-native --access public"
+    "publish:all": "npm publish --workspace=@quickdrawjs/core --access public && npm publish --workspace=@quickdrawjs/react --access public && npm publish --workspace=@quickdrawjs/react-native --access public && npm publish --workspace=@quickdrawjs/react-native-native --access public"
   },
   "devDependencies": {
-    "@testing-library/react": "^16.3.0",
-    "esbuild": "^0.25.0",
-    "jsdom": "^26.0.0",
+    "@testing-library/react": "^16.3.3",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "typescript": "^5.8.0",
-    "vitest": "^3.1.0"
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "nextra": {
+      "typescript": "6.0.3"
+    }
   },
   "license": "MIT",
   "allowScripts": {
     "esbuild@0.25.12": true,
-    "esbuild@0.28.1": true
+    "esbuild@0.28.2": true
   }
 }

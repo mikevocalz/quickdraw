@@ -67,6 +67,7 @@ browser without a build step.
 | [`@quickdrawjs/core`](packages/core) | Any web page or framework | framework-free engine + toolbar |
 | [`@quickdrawjs/react`](packages/react) | React apps | `<Quickdraw />` component + hooks |
 | [`@quickdrawjs/react-native`](packages/react-native) | React Native / Expo apps | WebView component + typed bridge |
+| [`@quickdrawjs/react-native-native`](packages/react-native-native) | React Native / Expo apps | Native Skia canvas + Zustand (no WebView) |
 
 ## Quick start — React
 

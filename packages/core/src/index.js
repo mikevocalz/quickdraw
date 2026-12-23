@@ -2,14 +2,16 @@
 // boards through here — same editor, same UI, same feel — and so can any
 // plain web page: every module is dependency-free ESM.
 
-export { Editor, TOOLS } from './editor.js'
+export { Editor, TOOLS, STYLE_TYPES } from './editor.js'
+export { setPlatform } from './platform.js'
 export { Store, newId, isDiffEmpty, invertDiff, composeDiff, packDiff, unpackDiff, streamDiffs } from './store.js'
-export { buildUI } from './ui.js'
+export { buildUI, SHORTCUTS } from './ui.js'
 export {
   themeOf, THEMES, COLOR_IDS, SIZE_IDS, DASH_IDS, FILL_IDS, GEO_IDS, GRID_IDS,
-  SIZES, FONT_SIZES, FONTS,
+  SIZES, INK_SIZES, FONT_SIZES, FONTS, HIGHLIGHT_ALPHA, HIGHLIGHT_SCALE,
 } from './palette.js'
 export { pageBounds, localBounds, drawShape, hitShape } from './shapes.js'
+export { traceSmooth } from './geometry.js'
 export { strokeOutline, inkOptions } from './freehand.js'
 
 import { Editor } from './editor.js'

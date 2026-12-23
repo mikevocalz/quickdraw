@@ -103,6 +103,12 @@ export const GEO_IDS: GeoId[]
 export const GRID_IDS: GridId[]
 export const THEMES: Record<ThemeId, Theme>
 export const SIZES: Record<SizeId, number>
+/** Nominal widths of the pencil's pressure ink. */
+export const INK_SIZES: Record<SizeId, number>
+/** Highlighter opacity, multiplied with the shape's own `opacity`. */
+export const HIGHLIGHT_ALPHA: number
+/** Highlighter band width as a multiple of `SIZES`. */
+export const HIGHLIGHT_SCALE: number
 export const FONT_SIZES: Record<SizeId, number>
 export const FONTS: Record<FontId, string>
 
@@ -145,10 +151,22 @@ export function pageBounds(shape: ShapeRecord): Bounds
 export function drawShape(
   ctx: CanvasRenderingContext2D,
   shape: ShapeRecord,
-  opts: { theme: Theme; store: Store; zoom?: number; ghost?: boolean; onAssetLoad?: () => void }
+  opts: DrawOptions
 ): void
 /** Point hit-test in page space. */
 export function hitShape(shape: ShapeRecord, px: number, py: number, tol: number, store: Store): boolean
+
+/** Trace flat [x, y, ...] points as midpoint quadratics into any path-like sink. */
+export function traceSmooth(
+  sink: {
+    moveTo(x: number, y: number): void
+    lineTo(x: number, y: number): void
+    quadraticCurveTo(cx: number, cy: number, x: number, y: number): void
+    closePath(): void
+  },
+  pts: number[],
+  closed?: boolean
+): void
 
 /** The ink's stroke options (perfect-freehand's). */
 export interface StrokeOptions {
@@ -235,6 +253,8 @@ export interface EditorOptions {
 export type EditorEvent =
   | 'change' | 'history' | 'camera' | 'tool' | 'styles' | 'selection'
   | 'theme' | 'grid' | 'edit' | 'scribbles' | 'penmode' | 'help'
+  /** Native hosts only: a frame was recorded. */
+  | 'frame'
 
 /**
  * The editor: camera, tools, selection, input and rendering over a Store.
@@ -308,7 +328,7 @@ export class Editor {
   copySelection(): Promise<void>
   pasteFromClipboard(): Promise<void>
   importImageBlobs(blobs: Blob[] | File[], at?: { x: number; y: number }): Promise<void>
-  pickImage(): void
+  pickImage(): void | Promise<void>
 
   /** Render the drawing to a PNG blob (null when the board is empty). */
   exportImage(opts?: { background?: boolean; scale?: number; margin?: number; ids?: Set<string> | null }): Promise<Blob | null>
@@ -317,6 +337,8 @@ export class Editor {
   requestRender(): void
   render(): void
   resize(): void
+  /** Re-measure text after a font becomes available. */
+  refreshFonts(): void
   renderScene(
     ctx: CanvasRenderingContext2D,
     cam: Camera,
@@ -329,7 +351,98 @@ export class Editor {
   renderCaptureTick(): void
 
   destroy(): void
+
+  /** How far from a handle's center, in screen px, a press still grabs it. */
+  handleReach: number
+  /** Where the text field for the text being edited sits; null when none is. */
+  textFieldLayout(): TextFieldLayout | null
+  /** The selection as JSON-safe data, images included. */
+  selectionPayload(): SelectionPayload | null
+  /** Put a decoded image on the board; returns the new shape's id. */
+  placeImage(image: { src: string; w: number; h: number }, at?: { x: number; y: number }): string
+
+  // The host seam. The browser editor implements these with the DOM; a native
+  // host subclasses Editor and replaces them. Not for application code.
+  readonly editing: { id: string; field: 'text' | 'label'; textarea: TextFieldHandle; fresh: boolean } | null
+  readonly session: { type: string; id?: string } | null
+  _mount(): void
+  _unmount(): void
+  _evPoint(e: any): { x: number; y: number }
+  _crossfadeTheme(): void
+  _syncCursor(force?: string): void
+  _openTextField(value: string, onInput: (next: string) => void): TextFieldHandle
+  _layoutTextEditor(): void
+  _commitText(): void
+  _cancelSession(): void
+  _flushPendingFit(): void
+  _renderOverlay(ctx: CanvasRenderingContext2D, dpr: number): void
+  _drawShapes(ctx: CanvasRenderingContext2D, vis: Bounds, view: DrawView): void
+  _drawOptions(s: ShapeRecord, zoom: number, hideEditing: boolean): DrawOptions
+  _exportPlan(opts?: { scale?: number; margin?: number; ids?: Set<string> | null }): ExportPlan | null
+  _paintExport(ctx: CanvasRenderingContext2D, plan: ExportPlan, background: boolean): void
+  _pasteShapes(payload: SelectionPayload): void
+  _pointerDown(e: any): void
+  _pointerMove(e: any): void
+  _pointerUp(e: any): void
+  _dblClick(e: any): void
+  _wheel(e: any): void
+  _keyDown(e: any): void
+  _keyUp(e: any): void
 }
+
+export interface DrawView { zoom: number; dpr: number; hideEditing: boolean }
+
+export interface DrawOptions {
+  theme: Theme
+  store: Store
+  zoom?: number
+  /** Being erased: drawn faint. */
+  ghost?: boolean
+  /** The text a field is standing in for. */
+  hideText?: 'text' | 'label' | null
+  onAssetLoad?: () => void
+}
+
+export interface TextFieldHandle { focus(): void; select(): void; remove(): void; style?: any }
+
+export interface TextFieldLayout {
+  x: number
+  y: number
+  w: number
+  h: number
+  align: 'left' | 'center' | 'right'
+  fontSize: number
+  font: string
+  fontId: FontId
+  lineHeight: number
+  paddingTop: number
+  color: string
+  opacity: number
+}
+
+export interface SelectionPayload {
+  quickdraw: 1
+  shapes: ShapeRecord[]
+  assets: Record<string, AssetRecord>
+}
+
+export interface ExportPlan { shapes: ShapeRecord[]; b: Bounds; k: number; width: number; height: number }
+
+/** What drawing needs from its host besides a 2d context. */
+export interface Platform {
+  createPath(): any
+  createCanvas(width: number, height: number): any
+  createMeasurer(): any
+  loadImage(src: string, onReady: () => void): any
+}
+/** Replace browser services with a native renderer's. */
+export function setPlatform(overrides: Partial<Platform>): void
+
+/** Which shape types each style reaches. */
+export const STYLE_TYPES: Record<keyof Styles, ShapeType[]>
+
+/** The keyboard map, grouped as the help overlay lists it. */
+export const SHORTCUTS: { label: string; rows: [name: string, keys: string][] }[]
 
 export interface BoardUI {
   setHidden(hidden: boolean): void

@@ -1,0 +1,64 @@
+{
+  "name": "quickdraw-native-board-example",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo run:ios",
+    "android": "expo run:android",
+    "prepare:web": "setup-skia-web public",
+    "web": "npm run prepare:web && expo start --web",
+    "export:web": "npm run prepare:web && expo export --platform web",
+    "typecheck": "tsc -p tsconfig.check.json"
+  },
+  "dependencies": {
+    "@expo-google-fonts/inter": "0.4.3",
+    "@expo-google-fonts/jetbrains-mono": "0.4.1",
+    "@expo-google-fonts/libre-baskerville": "0.4.3",
+    "@expo-google-fonts/source-serif-4": "0.4.2",
+    "@expo/ui": "~59.0.6",
+    "@nyc-tron/core": "https://github.com/mikevocalz/NYC-Tron-UI/releases/download/v2.0.0-alpha.1/nyc-tron-core-2.0.0-alpha.1.tgz",
+    "@nyc-tron/ui": "https://github.com/mikevocalz/NYC-Tron-UI/releases/download/v2.0.0-alpha.1/nyc-tron-ui-2.0.0-alpha.1.tgz",
+    "expo": "~59.0.7",
+    "expo-asset": "~59.0.2",
+    "expo-build-properties": "~59.0.2",
+    "expo-clipboard": "~59.0.1",
+    "expo-file-system": "~59.0.3",
+    "expo-font": "~59.0.1",
+    "expo-image-picker": "~59.0.1",
+    "expo-sharing": "~59.0.4",
+    "expo-status-bar": "~59.0.0",
+    "expo-system-ui": "~59.0.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.89.1",
+    "react-native-gesture-handler": "~3.5.2",
+    "react-native-reanimated": "4.8.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-skia": "3.15.0",
+    "react-native-svg": "15.16.2",
+    "react-native-web": "0.22.0",
+    "react-native-worklets": "0.14.1",
+    "tailwindcss": "4.3.5",
+    "uniwind": "1.14.1",
+    "zustand": "5.1.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "7.1.2"
+  },
+  "overrides": {
+    "@nyc-tron/ui": {
+      "@expo/ui": "$@expo/ui"
+    }
+  },
+  "expo": {
+    "install": {
+      "exclude": [
+        "react-native-skia",
+        "typescript"
+      ]
+    }
+  }
+}
