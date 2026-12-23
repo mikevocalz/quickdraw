@@ -2,7 +2,7 @@ import {
   BlendMode, BlurStyle, ClipOp, FilterMode, FontStyle, ImageFormat, MipmapMode, PaintStyle, Skia,
   FontHinting, StrokeCap, StrokeJoin, TileMode,
   type SkCanvas, type SkColor, type SkFont, type SkImage, type SkPath, type SkPicture, type SkShader, type SkTypeface,
-} from '@shopify/react-native-skia';
+} from 'react-native-skia';
 import { FONTS, setPlatform, type FontId } from '@quickdrawjs/core';
 import { setBackend } from './NativeEditor';
 
@@ -149,10 +149,12 @@ export const fontFamilyOf = (id: FontId): string | undefined => families[id];
  * Fonts you do not register use the closest system face.
  */
 export function registerQuickDrawFont(id: FontId, { data }: QuickDrawFont, family?: string): void {
-  const face = Skia.Typeface.MakeFreeTypeFaceFromData(
-    Skia.Data.fromBytes(data instanceof Uint8Array ? data : new Uint8Array(data)),
-  );
-  if (!face) throw new Error(`QuickDraw could not read the font for "${id}". It must be TTF or OTF.`);
+  let face: SkTypeface;
+  try {
+    face = Skia.Typeface.MakeFromData(Skia.Data.fromBytes(data instanceof Uint8Array ? data : new Uint8Array(data)));
+  } catch (cause) {
+    throw new Error(`QuickDraw could not read the font for "${id}". It must be TTF or OTF.`, { cause });
+  }
   typefaces.set(id, face);
   fonts.clear();
   if (family) families[id] = family;
@@ -357,32 +359,37 @@ function record(width: number, height: number, pixelRatio: number, draw: Paint2D
 
 export const EMPTY_PICTURE = record(1, 1, 1, () => {});
 
-const decode = (src: string) => Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(src.slice(src.indexOf(',') + 1)));
+/** Throws when the data is not an image Skia can read. */
+const decode = (src: string) => Skia.Image.MakeFromEncoded(Skia.Data.fromBase64(src.slice(src.indexOf(',') + 1)));
 
-function rasterize(width: number, height: number, format: 'png' | 'jpeg', draw: Paint2D): string {
-  const surface = Skia.Surface.MakeOffscreen(width, height);
-  if (!surface) throw new Error(`Skia could not make a ${width} by ${height} surface.`);
+async function rasterize(width: number, height: number, format: 'png' | 'jpeg', draw: Paint2D): Promise<string> {
+  // In memory, not on the GPU: a long board can exceed the largest texture.
+  const surface = Skia.Surface.MakeRaster(width, height);
   draw(as2D(surface.getCanvas()));
   surface.flush();
   const image = surface.makeImageSnapshot();
   return format === 'png'
-    ? `data:image/png;base64,${image.encodeToBase64(ImageFormat.PNG, 100)}`
-    : `data:image/jpeg;base64,${image.encodeToBase64(ImageFormat.JPEG, 85)}`;
+    ? `data:image/png;base64,${await image.encodeToBase64(ImageFormat.PNG, 100)}`
+    : `data:image/jpeg;base64,${await image.encodeToBase64(ImageFormat.JPEG, 85)}`;
 }
 
 /** Images live in the document, so cap them as the web board does. */
 const MAX_IMAGE = 2048;
 
-function importImage(src: string) {
-  const image = decode(src);
-  if (!image) throw new Error('This image format is not supported.');
+async function importImage(src: string) {
+  let image: SkImage;
+  try {
+    image = decode(src);
+  } catch (cause) {
+    throw new Error('This image format is not supported.', { cause });
+  }
   const [width, height] = [image.width(), image.height()];
   const k = Math.min(1, MAX_IMAGE / Math.max(width, height));
   if (k === 1) return { src, w: width, h: height };
   const [w, h] = [Math.round(width * k), Math.round(height * k)];
   const opaque = src.startsWith('data:image/jpeg');
   return {
-    src: rasterize(w, h, opaque ? 'jpeg' : 'png', (ctx) => ctx.drawImage(image as unknown as CanvasImageSource, 0, 0, w, h)),
+    src: await rasterize(w, h, opaque ? 'jpeg' : 'png', (ctx) => ctx.drawImage(image as unknown as CanvasImageSource, 0, 0, w, h)),
     w, h,
   };
 }
@@ -392,9 +399,13 @@ setPlatform({
   createCanvas: (width, height) => new SkiaTile(width, height),
   createMeasurer: () => new SkiaTile(1, 1).getContext(),
   loadImage(src, onReady) {
-    const image = decode(src);
-    if (image) onReady();
-    return image;
+    try {
+      const image = decode(src);
+      onReady();
+      return image;
+    } catch {
+      return null; // Core keeps drawing the placeholder.
+    }
   },
 });
 setBackend({ record, rasterize, importImage });

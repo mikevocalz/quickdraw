@@ -6,9 +6,9 @@ import type { QuickDrawShapeRecord } from './store';
 /** What the editor needs from a renderer. `./skia` provides it. */
 export interface Backend {
   record(width: number, height: number, pixelRatio: number, draw: (ctx: CanvasRenderingContext2D) => void): unknown;
-  /** Returns a data URL. */
-  rasterize(width: number, height: number, format: 'png' | 'jpeg', draw: (ctx: CanvasRenderingContext2D) => void): string;
-  importImage(dataUrl: string): { src: string; w: number; h: number };
+  /** Resolves to a data URL. */
+  rasterize(width: number, height: number, format: 'png' | 'jpeg', draw: (ctx: CanvasRenderingContext2D) => void): Promise<string>;
+  importImage(dataUrl: string): Promise<{ src: string; w: number; h: number }>;
 }
 let backend: Backend | null = null;
 export function setBackend(next: Backend): void { backend = next; }
@@ -180,7 +180,7 @@ export class NativeEditor extends Editor {
     const { clipboard } = this.options;
     if (!clipboard) return;
     const image = await clipboard.getImageAsync?.();
-    if (image) { this.addImage(image); return; }
+    if (image) { await this.addImage(image); return; }
     let payload: SelectionPayload;
     try {
       payload = JSON.parse(await clipboard.getStringAsync());
@@ -189,15 +189,18 @@ export class NativeEditor extends Editor {
     }
     if (payload?.quickdraw && Array.isArray(payload.shapes)) this._pasteShapes(payload);
   }
-  addImage(dataUrl: string, at?: { x: number; y: number }): string {
+  /** Resolves to the new shape's id; rejects when the data is not a readable image. */
+  async addImage(dataUrl: string, at?: { x: number; y: number }): Promise<string> {
     if (!backend) throw new Error('No renderer is installed.');
-    return this.placeImage(backend.importImage(dataUrl), at);
+    return this.placeImage(await backend.importImage(dataUrl), at);
   }
   override async pickImage() {
     const images = await this.options.pickImages?.() ?? [];
     if (!images.length) return;
+    const ids: string[] = [];
+    for (const image of images) ids.push(await this.addImage(image));
     this.setTool('select');
-    this.setSelection(images.map((image) => this.addImage(image)));
+    this.setSelection(ids);
   }
 
   // ---- drawing ---------------------------------------------------------------
@@ -220,7 +223,7 @@ export class NativeEditor extends Editor {
       backend.record(w, h, dpr, (ctx) => this._renderOverlay(ctx, dpr)));
   }
   /** A PNG data URL of the board or of `ids`; null when there is nothing to draw. */
-  exportPng({ background = true, ...opts }: { background?: boolean; scale?: number; margin?: number; ids?: Set<string> | null } = {}): string | null {
+  async exportPng({ background = true, ...opts }: { background?: boolean; scale?: number; margin?: number; ids?: Set<string> | null } = {}): Promise<string | null> {
     const plan = this._exportPlan(opts);
     if (!plan) return null;
     if (!backend) throw new Error('No renderer is installed.');

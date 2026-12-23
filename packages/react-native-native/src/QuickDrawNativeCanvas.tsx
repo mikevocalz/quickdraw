@@ -3,9 +3,9 @@ import {
   Keyboard, Linking, PixelRatio, Platform, Pressable, StyleSheet, Text, TextInput, View,
   type StyleProp, type ViewStyle,
 } from 'react-native';
-import { Canvas, Picture } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector, PointerType, type GestureTouchEvent } from 'react-native-gesture-handler';
 import { useSharedValue } from 'react-native-reanimated';
+import { Canvas, Picture } from 'react-native-skia';
 import { useStore } from 'zustand';
 import type { NativePointer } from './NativeEditor';
 import { EMPTY_PICTURE, fontFamilyOf } from './skia';

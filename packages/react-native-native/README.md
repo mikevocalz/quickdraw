@@ -12,10 +12,12 @@ ArtCraft is a creative-workflow reference, not a runtime dependency. Application
 
 ```sh
 npm install @quickdrawjs/react-native-native zustand
-npm install @shopify/react-native-skia react-native-gesture-handler react-native-reanimated react-native-worklets
+npm install react-native-skia react-native-gesture-handler react-native-reanimated react-native-worklets
 ```
 
 Configure Skia, Gesture Handler and Reanimated as required by their platform setup guides.
+
+The renderer needs [React Native Skia 3](https://wcandillon.github.io/react-native-skia/docs/getting-started/installation/), published as `react-native-skia`. It needs React 19, React Native 0.79 and, on Android, API 26 and Vulkan 1.1. It does not run in Expo Go. Remove `@shopify/react-native-skia` first; the two cannot be installed together.
 
 ## Basic use
 
@@ -56,7 +58,7 @@ board.getState().setStyle('fill', 'pattern');
 | `zoom`, `penMode`, `readonly`, `canUndo`, `canRedo` | |
 | `editor` | Everything else: `duplicateSelection`, `bringToFront`, `selectAll`, `fitContent`, `zoomBy`, `exportPng`, `copySelection`, `pasteFromClipboard`, `pickImage` |
 
-`exportPng({ background, scale, margin, ids })` returns a PNG data URL, or `null` for an empty board. Once a stylus is used, fingers move the board and stop drawing; `setPenMode(false)` turns that off.
+`exportPng({ background, scale, margin, ids })` resolves to a PNG data URL, or `null` for an empty board. Once a stylus is used, fingers move the board and stop drawing; `setPenMode(false)` turns that off.
 
 Images and the clipboard need platform modules, so you pass them in:
 

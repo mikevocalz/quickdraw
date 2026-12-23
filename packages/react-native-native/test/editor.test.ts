@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ShapeRecord } from '@quickdrawjs/core';
-import type { NativePointer } from '../src/NativeEditor';
+import { setBackend, type NativePointer } from '../src/NativeEditor';
 import { createQuickDrawNativeStore, type QuickDrawNativeStore } from '../src/store';
 
 let board: QuickDrawNativeStore;
@@ -235,4 +235,25 @@ it('answers the web keyboard map', () => {
   expect(shapes()).toHaveLength(1);
   press('z', { metaKey: true });
   expect(shapes()).toHaveLength(2);
+});
+
+describe('images and export', () => {
+  const pixel = 'data:image/png;base64,AAAA';
+  it('selects picked images once all of them have decoded', async () => {
+    const importImage = vi.fn(async (src: string) => ({ src, w: 100, h: 50 }));
+    setBackend({ record: () => null, rasterize: async () => 'data:out', importImage });
+    open({ pickImages: async () => [pixel, pixel] });
+    await state().editor.pickImage();
+    expect(shapes().map((shape) => shape.type)).toEqual(['image', 'image']);
+    expect(state().selection).toHaveLength(2);
+    await expect(state().editor.exportPng()).resolves.toBe('data:out');
+  });
+
+  it('adds nothing when an image cannot be read, and exports nothing from an empty board', async () => {
+    setBackend({ record: () => null, rasterize: async () => 'data:out', importImage: async () => { throw new Error('unreadable'); } });
+    open({ pickImages: async () => [pixel] });
+    await expect(state().editor.pickImage()).rejects.toThrow('unreadable');
+    expect(shapes()).toHaveLength(0);
+    await expect(state().editor.exportPng()).resolves.toBeNull();
+  });
 });

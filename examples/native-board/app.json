@@ -9,6 +9,7 @@
     "platforms": ["ios", "android", "web"],
     "ios": { "bundleIdentifier": "com.quickdraw.nativeboard", "supportsTablet": true },
     "android": { "package": "com.quickdraw.nativeboard" },
+    "plugins": [["expo-build-properties", { "android": { "minSdkVersion": 26 } }]],
     "web": { "bundler": "metro", "output": "single" }
   }
 }

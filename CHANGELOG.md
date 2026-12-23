@@ -11,8 +11,8 @@ versioned in lockstep.
 - Holding an arrow key moves the selection as one undo step.
 - ⌘Z in the middle of a drag ends the drag first, so the undo takes back all
   of it.
-- `@quickdrawjs/react-native-native`: every web tool on native Skia, from the
-  same editor. Core gains a host seam for it (`setPlatform`, `STYLE_TYPES`,
+- `@quickdrawjs/react-native-native`: every web tool on React Native Skia 3, from
+  the same editor. Core gains a host seam for it (`setPlatform`, `STYLE_TYPES`,
   `SHORTCUTS`, `selectionPayload`, `placeImage`, `textFieldLayout`).
 - Fixed: a shape's label sat high while it was typed, then jumped to the middle.
 
