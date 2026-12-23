@@ -23,7 +23,7 @@ It needs a development build on iOS and Android because Skia 3 does not run in E
 
 The app bundles the workspace sources in `packages/` directly (see `metro.config.js`) and has its own lockfile, so it is not an npm workspace. Tron comes from its [v2.0.0-alpha.1 release](https://github.com/mikevocalz/NYC-Tron-UI/releases/tag/v2.0.0-alpha.1).
 
-Dependencies are the latest on npm that the latest Expo SDK accepts: Expo pins React Native, Gesture Handler, Reanimated, Worklets and SVG. Tron is the one that is not on npm.
+It runs on Expo SDK 59 and React Native 0.89. SDK 59 is a beta, published on npm under the `next` tag. Expo pins React Native, Reanimated, Worklets and SVG, so those follow the SDK. Two packages are deliberately newer than Expo's list and are excluded from `expo install --check`: `react-native-skia` 3, where Expo lists 2, and TypeScript 7. Tron is the one dependency that is not on npm; an `overrides` entry lets its alpha use the current `@expo/ui` 59.
 
 ## Change the look
 
