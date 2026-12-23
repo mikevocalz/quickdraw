@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { createQuickDrawNativeStore } from '../src/store';
+
+describe('QuickDraw native Zustand document store', () => {
+  it('commits a pressure stroke as one undoable QuickDraw record', () => {
+    const store = createQuickDrawNativeStore();
+    store.getState().beginStroke({ x: 10, y: 20, pressure: 0.2 }, 'stylus');
+    store.getState().appendPoint({ x: 18.25, y: 24.5, pressure: 0.85 });
+    const committed = store.getState().finishStroke();
+
+    expect(committed?.type).toBe('draw');
+    expect(committed?.props.isPen).toBe(true);
+    expect(committed?.props.pts).toEqual([0, 0, 0.2, 8.25, 4.5, 0.85]);
+    expect(store.getState().document.shapes()).toHaveLength(1);
+    expect(store.getState().canUndo).toBe(true);
+
+    store.getState().undo();
+    expect(store.getState().document.shapes()).toHaveLength(0);
+    expect(store.getState().canRedo).toBe(true);
+    store.getState().redo();
+    expect(store.getState().document.shapes()).toHaveLength(1);
+    store.getState().dispose();
+  });
+
+  it('keeps an unfinished gesture out of document history when cancelled', () => {
+    const store = createQuickDrawNativeStore();
+    store.getState().beginStroke({ x: 1, y: 2, pressure: 0.5 }, 'stylus');
+    store.getState().appendPoint({ x: 4, y: 5, pressure: 0.8 });
+    store.getState().cancelStroke();
+    expect(store.getState().document.shapes()).toHaveLength(0);
+    expect(store.getState().canUndo).toBe(false);
+    store.getState().dispose();
+  });
+
+  it('round-trips the existing QuickDraw snapshot envelope', () => {
+    const first = createQuickDrawNativeStore();
+    first.getState().beginStroke({ x: 3, y: 7, pressure: 0.6 }, 'touch');
+    first.getState().finishStroke();
+    const snapshot = first.getState().getSnapshot();
+    const second = createQuickDrawNativeStore({ snapshot });
+    expect(second.getState().document.getSnapshot()).toEqual(snapshot);
+    expect(second.getState().canUndo).toBe(false);
+    first.getState().dispose();
+    second.getState().dispose();
+  });
+});

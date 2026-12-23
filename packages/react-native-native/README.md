@@ -1,0 +1,61 @@
+# @quickdrawjs/react-native-native
+
+A native React Native / Expo drawing surface for QuickDraw. It uses React Native Skia, Gesture Handler, the existing QuickDraw document format, and Zustand. It has no WebView, DOM canvas, or browser runtime.
+
+## Why a separate package
+
+The existing @quickdrawjs/react-native package is explicitly WebView-based. This package is the native path; the legacy package remains available for existing consumers while applications migrate.
+
+ArtCraft is a creative-workflow reference, not a runtime dependency. Application chrome and drawing controls belong to the host app's design system (NYC Tron UI in the Moyo/Viro integration).
+
+## Install
+
+Install the package alongside its native peers:
+
+~~~sh
+npm install @quickdrawjs/react-native-native zustand
+npm install @shopify/react-native-skia react-native-gesture-handler
+~~~
+
+Configure Skia and Gesture Handler as required by their platform setup guides.
+
+## Basic use
+
+Create one board store per document and pass it to the canvas:
+
+~~~tsx
+import { QuickDrawNativeCanvas, createQuickDrawNativeStore } from '@quickdrawjs/react-native-native';
+
+const board = createQuickDrawNativeStore({ theme: 'light', color: 'blue', size: 'm' });
+
+export function HomeworkBoard() {
+  return <QuickDrawNativeCanvas store={board} style={{ flex: 1 }} pointerType="stylus" />;
+}
+~~~
+
+The toolbar is intentionally not bundled. Use the host app's Tron UI components and call Zustand actions on the same store. No React useState is used. Zustand owns tool, color, size, theme, active gesture, and document-facing UI state. The canvas subscribes to committed document revisions, not every active stylus sample.
+
+## Spatial stylus input
+
+Viro adapters can project a device sample onto a drawing surface and feed the same document store:
+
+~~~ts
+import { createQuickDrawSpatialInput } from '@quickdrawjs/react-native-native';
+
+const input = createQuickDrawSpatialInput(board);
+input.handle(sample, (frame) => projectStylusToBoard(frame));
+~~~
+
+SpatialStylusSample is device-neutral: pose, tip pressure, button pressure, buttons and tracking state. The Viro visionOS provider supplies Logitech Muse samples; the Quest/OpenXR provider supplies Logitech MX Ink samples. The Viro provider must deliver its sample stream to the app before this adapter can consume it on Quest.
+
+Tracking loss and leaving the surface cancel the current stroke and block re-entry until release, preventing jump segments. Tip force takes precedence over button force.
+
+## Current scope
+
+- Native Skia rendering; no WebView.
+- Pressure-sensitive freehand records in the existing QuickDraw snapshot/diff format.
+- Zustand store with one-gesture undo/redo, clear, erase-by-record-id, snapshot load and diff apply.
+- Spatial stylus input contract for Muse and MX Ink adapters.
+- Toolbar/chrome remains host-owned so Moyo can use NYC Tron UI.
+
+Text editing, image placement, arbitrary shape tools, multi-user transport, native 3D freehand geometry, and Viro's Quest stylus event bridge are separate follow-up work. This package does not claim those features are implemented.
