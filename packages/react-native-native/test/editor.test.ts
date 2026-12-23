@@ -241,7 +241,7 @@ describe('images and export', () => {
   const pixel = 'data:image/png;base64,AAAA';
   it('selects picked images once all of them have decoded', async () => {
     const importImage = vi.fn(async (src: string) => ({ src, w: 100, h: 50 }));
-    setBackend({ record: () => null, rasterize: async () => 'data:out', importImage });
+    setBackend({ record: () => null, recordShapes: () => null, drawPicture: () => {}, rasterize: async () => 'data:out', importImage });
     open({ pickImages: async () => [pixel, pixel] });
     await state().editor.pickImage();
     expect(shapes().map((shape) => shape.type)).toEqual(['image', 'image']);
@@ -250,7 +250,7 @@ describe('images and export', () => {
   });
 
   it('adds nothing when an image cannot be read, and exports nothing from an empty board', async () => {
-    setBackend({ record: () => null, rasterize: async () => 'data:out', importImage: async () => { throw new Error('unreadable'); } });
+    setBackend({ record: () => null, recordShapes: () => null, drawPicture: () => {}, rasterize: async () => 'data:out', importImage: async () => { throw new Error('unreadable'); } });
     open({ pickImages: async () => [pixel] });
     await expect(state().editor.pickImage()).rejects.toThrow('unreadable');
     expect(shapes()).toHaveLength(0);

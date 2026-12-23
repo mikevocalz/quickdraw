@@ -41,7 +41,7 @@
     "@quickdrawjs/core": "0.3.0"
   },
   "devDependencies": {
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.28.2"
   },
   "peerDependencies": {
     "react": ">=17",

@@ -10,7 +10,7 @@
   "scripts": { "test": "vitest run test", "typecheck": "tsc --noEmit -p tsconfig.json" },
   "sideEffects": false,
   "keywords": ["react-native", "expo", "native-canvas", "skia", "stylus", "whiteboard", "zustand", "quickdraw"],
-  "dependencies": { "@quickdrawjs/core": "0.3.0", "zustand": "^5.0.8" },
+  "dependencies": { "@quickdrawjs/core": "0.3.0", "zustand": "^5.1.1" },
   "peerDependencies": {
     "react": ">=19",
     "react-native": ">=0.79",

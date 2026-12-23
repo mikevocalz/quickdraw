@@ -23,6 +23,8 @@ It needs a development build on iOS and Android because Skia 3 does not run in E
 
 The app bundles the workspace sources in `packages/` directly (see `metro.config.js`) and has its own lockfile, so it is not an npm workspace. Tron comes from its [v2.0.0-alpha.1 release](https://github.com/mikevocalz/NYC-Tron-UI/releases/tag/v2.0.0-alpha.1).
 
+Dependencies are the latest on npm that the latest Expo SDK accepts: Expo pins React Native, Gesture Handler, Reanimated, Worklets and SVG. Tron is the one that is not on npm.
+
 ## Change the look
 
 `global.css` maps QuickDraw's paper and ink onto Tron's semantic tokens for light and dark. Tron components read only those tokens, so replacing the values rethemes the controls. The paper and ink colors come from `packages/core/src/palette.js`.

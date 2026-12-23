@@ -3,7 +3,7 @@ import {
   FontHinting, StrokeCap, StrokeJoin, TileMode,
   type SkCanvas, type SkColor, type SkFont, type SkImage, type SkPath, type SkPicture, type SkShader, type SkTypeface,
 } from 'react-native-skia';
-import { FONTS, setPlatform, type FontId } from '@quickdrawjs/core';
+import { FONTS, setPlatform, type Bounds, type FontId } from '@quickdrawjs/core';
 import { setBackend } from './NativeEditor';
 
 // Core draws every shape through a CanvasRenderingContext2D. This is the part
@@ -210,7 +210,8 @@ export class SkiaContext2D {
   shadowBlur = initial.shadowBlur;
   shadowOffsetY = initial.shadowOffsetY;
 
-  constructor(private readonly canvas: SkCanvas) {
+  /** `outerScale` is what the canvas will later be scaled by, for sizes kept in device pixels. */
+  constructor(private readonly canvas: SkCanvas, private readonly outerScale = 1) {
     this.paint.setAntiAlias(true);
   }
 
@@ -276,7 +277,7 @@ export class SkiaContext2D {
   private drawPath(path: SkPath, style: Style, stroked: boolean) {
     if (this.shadowBlur > 0 && this.shadowColor !== 'transparent') {
       // A 2d context sizes shadows in device pixels, whatever the transform.
-      const unit = Math.hypot(this.matrix[0], this.matrix[1]) || 1;
+      const unit = Math.hypot(this.matrix[0], this.matrix[1]) * this.outerScale || 1;
       const shadow = this.prepare(this.shadowColor, stroked);
       shadow.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, this.shadowBlur / 2 / unit, true));
       this.canvas.save();
@@ -326,11 +327,13 @@ export class SkiaContext2D {
       FilterMode.Linear, MipmapMode.None, this.prepare('#000', false),
     );
   }
+  /** Not in the 2d API: replay shapes recorded by `recordShapes`. */
+  drawPicture(picture: SkPicture) { this.canvas.drawPicture(picture); }
   createPattern(tile: SkiaTile): Pattern { return { shader: tile.shader() }; }
 }
 
 type Paint2D = (ctx: CanvasRenderingContext2D) => void;
-const as2D = (canvas: SkCanvas) => new SkiaContext2D(canvas) as unknown as CanvasRenderingContext2D;
+const as2D = (canvas: SkCanvas, scale?: number) => new SkiaContext2D(canvas, scale) as unknown as CanvasRenderingContext2D;
 
 /** A small recorded surface, for repeating patterns. */
 class SkiaTile {
@@ -356,6 +359,14 @@ function record(width: number, height: number, pixelRatio: number, draw: Paint2D
   draw(as2D(canvas));
   return recorder.finishRecordingAsPicture();
 }
+
+function recordShapes(bounds: Bounds, scale: number, draw: Paint2D): SkPicture {
+  const recorder = Skia.PictureRecorder();
+  draw(as2D(recorder.beginRecording(Skia.XYWHRect(bounds.x, bounds.y, bounds.w, bounds.h)), scale));
+  return recorder.finishRecordingAsPicture();
+}
+const drawPicture = (ctx: CanvasRenderingContext2D, picture: unknown) =>
+  (ctx as unknown as SkiaContext2D).drawPicture(picture as SkPicture);
 
 export const EMPTY_PICTURE = record(1, 1, 1, () => {});
 
@@ -408,4 +419,4 @@ setPlatform({
     }
   },
 });
-setBackend({ record, rasterize, importImage });
+setBackend({ record, recordShapes, drawPicture, rasterize, importImage });

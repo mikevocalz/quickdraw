@@ -92,6 +92,10 @@ board.getState().editor.refreshFonts();
 
 The last argument is the name the same font is loaded under in React Native, so text looks alike while it is typed. The ids are `draw`, `sans`, `serif` and `mono`. CanvasKit has no system fonts, so a web build must register at least one.
 
+## Performance
+
+Finished shapes are kept as Skia recordings in groups of 32, so panning and zooming replay them and a new stroke redraws only its own group. In a browser build with the CPU slowed four times, a frame of drawing on a 5,000-stroke board went from 252 ms to 4 ms of main-thread time. That does not include the GPU's share, and devices have not been measured.
+
 ## Ink samples
 
 `inkSample(width, height, { size, tool })` returns the path of a short stroke from the board's ink engine, and `inkColor(color, theme)` resolves a named color. Use them for controls that match the ink.

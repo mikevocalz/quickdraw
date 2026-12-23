@@ -1,11 +1,16 @@
 import {
-  Editor, type EditorOptions, type SelectionPayload, type TextFieldHandle, type TextFieldLayout,
+  Editor, type Bounds, type DrawView, type EditorOptions, type SelectionPayload, type ShapeRecord,
+  type TextFieldHandle, type TextFieldLayout,
 } from '@quickdrawjs/core';
+import { ShapeCache } from './ShapeCache';
 import type { QuickDrawShapeRecord } from './store';
 
 /** What the editor needs from a renderer. `./skia` provides it. */
 export interface Backend {
   record(width: number, height: number, pixelRatio: number, draw: (ctx: CanvasRenderingContext2D) => void): unknown;
+  /** Record shapes in page space. `scale` is the zoom they will be drawn at. */
+  recordShapes(bounds: Bounds, scale: number, draw: (ctx: CanvasRenderingContext2D) => void): unknown;
+  drawPicture(ctx: CanvasRenderingContext2D, picture: unknown): void;
   /** Resolves to a data URL. */
   rasterize(width: number, height: number, format: 'png' | 'jpeg', draw: (ctx: CanvasRenderingContext2D) => void): Promise<string>;
   importImage(dataUrl: string): Promise<{ src: string; w: number; h: number }>;
@@ -57,6 +62,9 @@ export interface NativeEditor {
   /** Held on a hardware keyboard; touches do not report it. */
   shiftHeld: boolean;
   liveShape: QuickDrawShapeRecord | null;
+  cache: ShapeCache;
+  sorted: ShapeRecord[] | null;
+  stopWatching: () => void;
   lastClick: { x: number; y: number; t: number } | null;
   field: { value: string; onInput: (next: string) => void } | null;
   options: NativeEditorOptions;
@@ -82,11 +90,14 @@ export class NativeEditor extends Editor {
     this.paper = true;
     this.shiftHeld = false;
     this.liveShape = null;
+    this.cache = new ShapeCache();
+    this.sorted = null;
+    this.stopWatching = this.store.listen(() => { this.sorted = null; });
     this.lastClick = null;
     this.field = null;
     this.handleReach = TOUCH_REACH;
   }
-  override _unmount() {}
+  override _unmount() { this.stopWatching(); }
   override _crossfadeTheme() {}
   override _syncCursor() {}
   override viewSize() { return { w: this.view.w || 1, h: this.view.h || 1 }; }
@@ -204,9 +215,17 @@ export class NativeEditor extends Editor {
   }
 
   // ---- drawing ---------------------------------------------------------------
+  override refreshFonts() {
+    this.cache.clear();
+    super.refreshFonts();
+  }
+  override _drawShapes(ctx: CanvasRenderingContext2D, vis: Bounds, view: DrawView) {
+    if (backend) this.cache.draw(this, backend, ctx, vis, view);
+  }
   /** A stroke fed from outside the pointer pipeline draws with the rest. */
   override shapesSorted() {
-    const shapes = super.shapesSorted();
+    // Panning asks for this every frame, and the order only changes with the document.
+    const shapes = this.sorted ??= super.shapesSorted();
     if (!this.liveShape) return shapes;
     const firstInk = shapes.findIndex((shape) => shape.type !== 'highlight');
     const at = this.liveShape.type === 'highlight' && firstInk >= 0 ? firstInk : shapes.length;
